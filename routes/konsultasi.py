@@ -27,7 +27,10 @@ from models import (
     PengajuanKonsultasi
 )
 
-from services.konsultasi_service import ajukan_konsultasi
+from services.konsultasi_service import (
+    ajukan_konsultasi,
+    tolak_pengajuan_konsultasi
+)
 
 
 konsultasi_bp = Blueprint(
@@ -37,7 +40,10 @@ konsultasi_bp = Blueprint(
 )
 
 
-# Validasi hak akses mahasiswa
+# =====================================================
+# VALIDASI HAK AKSES MAHASISWA
+# =====================================================
+
 def validasi_mahasiswa():
 
     if (
@@ -57,7 +63,67 @@ def validasi_mahasiswa():
     return mahasiswa
 
 
-# Halaman utama konsultasi
+# =====================================================
+# VALIDASI HAK AKSES DOSEN
+# =====================================================
+
+def validasi_dosen():
+
+    if (
+        current_user.role != "dosen"
+        or current_user.status_akun != "aktif"
+    ):
+        abort(403)
+
+    dosen = db.session.get(
+        Dosen,
+        current_user.id_user
+    )
+
+    if not dosen:
+        abort(403)
+
+    return dosen
+
+
+# =====================================================
+# VALIDASI CSRF
+# =====================================================
+
+def validasi_csrf():
+
+    token_form = request.form.get(
+        "csrf_token",
+        ""
+    )
+
+    token_session = session.get(
+        "csrf_konsultasi",
+        ""
+    )
+
+    if not token_form or not token_session:
+        abort(400)
+
+    if not compare_digest(
+        token_form.encode("utf-8"),
+        token_session.encode("utf-8")
+    ):
+        abort(400)
+
+
+def siapkan_csrf():
+
+    if "csrf_konsultasi" not in session:
+        session["csrf_konsultasi"] = token_urlsafe(32)
+
+    return session["csrf_konsultasi"]
+
+
+# =====================================================
+# HALAMAN UTAMA KONSULTASI
+# =====================================================
+
 @konsultasi_bp.route("/")
 @login_required
 def index():
@@ -69,7 +135,10 @@ def index():
     )
 
 
-# KF-05 - Pengajuan konsultasi
+# =====================================================
+# KF-05 - PENGAJUAN KONSULTASI MAHASISWA
+# =====================================================
+
 @konsultasi_bp.route(
     "/pengajuan",
     methods=["GET", "POST"]
@@ -79,28 +148,27 @@ def pengajuan():
 
     mahasiswa = validasi_mahasiswa()
 
-    # Perlindungan CSRF sementara
-    if "csrf_konsultasi" not in session:
-        session["csrf_konsultasi"] = token_urlsafe(32)
+    csrf_token = siapkan_csrf()
 
-    # Memproses pengajuan konsultasi
+    # Memproses pengajuan mahasiswa
     if request.method == "POST":
 
-        token = request.form.get("csrf_token", "")
-
-        if not compare_digest(
-            token.encode("utf-8"),
-            session["csrf_konsultasi"].encode("utf-8")
-        ):
-            abort(400)
+        validasi_csrf()
 
         id_jadwal = request.form.get(
             "id_jadwal",
             type=int
         )
 
-        topik = request.form.get("topik", "")
-        keterangan = request.form.get("keterangan", "")
+        topik = request.form.get(
+            "topik",
+            ""
+        )
+
+        keterangan = request.form.get(
+            "keterangan",
+            ""
+        )
 
         if not id_jadwal or id_jadwal <= 0:
 
@@ -122,13 +190,19 @@ def pengajuan():
 
         if hasil["berhasil"]:
 
-            flash(hasil["pesan"], "success")
+            flash(
+                hasil["pesan"],
+                "success"
+            )
 
             return redirect(
                 url_for("konsultasi.status")
             )
 
-        flash(hasil["pesan"], "error")
+        flash(
+            hasil["pesan"],
+            "error"
+        )
 
         return redirect(
             url_for("konsultasi.pengajuan")
@@ -138,7 +212,7 @@ def pengajuan():
     zona_wita = ZoneInfo("Asia/Makassar")
     sekarang = datetime.now(zona_wita)
 
-    # Daftar dosen terdaftar dan aktif
+    # Mengambil daftar dosen aktif
     daftar_dosen = db.session.query(
         Dosen,
         User
@@ -152,7 +226,7 @@ def pengajuan():
         User.nama.asc()
     ).all()
 
-    # Jadwal dosen aktif yang tersedia
+    # Mengambil jadwal yang tersedia
     daftar_jadwal = db.session.query(
         Jadwal,
         Dosen,
@@ -204,11 +278,14 @@ def pengajuan():
         mahasiswa=mahasiswa,
         daftar_dosen=daftar_dosen,
         daftar_jadwal=jadwal_tersedia,
-        csrf_token=session["csrf_konsultasi"]
+        csrf_token=csrf_token
     )
 
 
-# KF-06 - Status pengajuan konsultasi
+# =====================================================
+# KF-06 - STATUS PENGAJUAN MAHASISWA
+# =====================================================
+
 @konsultasi_bp.route("/status")
 @login_required
 def status():
@@ -221,8 +298,7 @@ def status():
         User
     ).join(
         Jadwal,
-        PengajuanKonsultasi.id_jadwal
-        == Jadwal.id_jadwal
+        PengajuanKonsultasi.id_jadwal == Jadwal.id_jadwal
     ).join(
         User,
         Jadwal.id_dosen == User.id_user
@@ -237,4 +313,79 @@ def status():
         "konsultasi/status.html",
         mahasiswa=mahasiswa,
         daftar_pengajuan=daftar_pengajuan
+    )
+
+
+# =====================================================
+# DAFTAR PENGAJUAN KONSULTASI DOSEN
+# =====================================================
+
+@konsultasi_bp.route("/pengajuan-dosen")
+@login_required
+def pengajuan_dosen():
+
+    dosen = validasi_dosen()
+
+    csrf_token = siapkan_csrf()
+
+    daftar_pengajuan = db.session.query(
+        PengajuanKonsultasi,
+        Jadwal,
+        User
+    ).join(
+        Jadwal,
+        PengajuanKonsultasi.id_jadwal == Jadwal.id_jadwal
+    ).join(
+        User,
+        PengajuanKonsultasi.id_mahasiswa == User.id_user
+    ).filter(
+        Jadwal.id_dosen == dosen.id_user
+    ).order_by(
+        PengajuanKonsultasi.tanggal_pengajuan.desc()
+    ).all()
+
+    return render_template(
+        "konsultasi/pengajuan_dosen.html",
+        dosen=dosen,
+        daftar_pengajuan=daftar_pengajuan,
+        csrf_token=csrf_token
+    )
+
+
+# =====================================================
+# PENOLAKAN PENGAJUAN KONSULTASI OLEH DOSEN
+# =====================================================
+
+@konsultasi_bp.route(
+    "/pengajuan/<int:id_pengajuan>/tolak",
+    methods=["POST"]
+)
+@login_required
+def tolak_pengajuan(id_pengajuan):
+
+    dosen = validasi_dosen()
+
+    validasi_csrf()
+
+    hasil = tolak_pengajuan_konsultasi(
+        id_pengajuan=id_pengajuan,
+        id_dosen=dosen.id_user
+    )
+
+    if hasil["berhasil"]:
+
+        flash(
+            hasil["pesan"],
+            "success"
+        )
+
+    else:
+
+        flash(
+            hasil["pesan"],
+            "error"
+        )
+
+    return redirect(
+        url_for("konsultasi.pengajuan_dosen")
     )

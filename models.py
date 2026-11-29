@@ -1,4 +1,4 @@
-
+from flask_login import UserMixin
 from datetime import datetime
 
 from extensions import db
@@ -10,7 +10,9 @@ from sqlalchemy import CheckConstraint, UniqueConstraint, Computed
 # 1. TABEL USERS
 # =====================================================
 
-class User(db.Model):
+class User(db.Model, UserMixin):
+    def get_id(self):
+        return str(self.id_user)
     __tablename__ = "users"
 
     id_user = db.Column(
