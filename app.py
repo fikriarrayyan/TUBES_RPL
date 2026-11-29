@@ -4,6 +4,7 @@ from sqlalchemy import text
 
 from config import Config
 from extensions import db
+from routes import register_blueprints
 
 from models import (
     User,
@@ -21,6 +22,9 @@ app = Flask(__name__)
 app.config.from_object(Config)
 
 db.init_app(app)
+
+# Registrasi Blueprint Developer 3
+register_blueprints(app)
 
 
 @app.route("/")
@@ -41,6 +45,7 @@ def cek_database():
 
     except Exception as error:
         return f"Koneksi database gagal: {error}", 500
+
 
 @app.route("/cek-model")
 def cek_model():
@@ -72,5 +77,7 @@ def cek_model():
 
     except Exception as error:
         return f"Pengujian gagal: {error}", 500
+
+
 if __name__ == "__main__":
     app.run(debug=True)
