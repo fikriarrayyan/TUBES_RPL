@@ -7,10 +7,10 @@
 -- yang memakai primary key yang sama dengan tabel user (satu akun saja).
 -- =====================================================================
 
-CREATE DATABASE IF NOT EXISTS konsulin
+CREATE DATABASE IF NOT EXISTS konsulin_db
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
-USE konsulin;
+USE konsulin_db;
 
 -- ---------------------------------------------------------------------
 -- User (kelas abstrak): satu tabel akun untuk semua peran
