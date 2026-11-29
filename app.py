@@ -1,16 +1,18 @@
-
 from flask import Flask
-from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import text
 
 from config import Config
-
-db = SQLAlchemy()
+from extensions import db, login_manager
 
 app = Flask(__name__)
 app.config.from_object(Config)
 
 db.init_app(app)
+login_manager.init_app(app)
+
+from models import user, mahasiswa  # noqa: F401
+from routes.auth import auth
+app.register_blueprint(auth)
 
 
 @app.route("/")
