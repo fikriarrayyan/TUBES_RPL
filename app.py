@@ -22,10 +22,9 @@ from models import (
 app = Flask(__name__)
 app.config.from_object(Config)
 
-# Inisialisasi satu instance database
+# Menggunakan satu instance database dari extensions.py
 db.init_app(app)
 
-# Registrasi Blueprint Developer 3
 register_blueprints(app)
 
 

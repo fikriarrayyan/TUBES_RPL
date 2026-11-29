@@ -15,11 +15,14 @@ from flask import (
 )
 
 from flask_login import login_required, current_user
+from sqlalchemy import exists
 
 from extensions import db
+
 from models import (
     User,
     Mahasiswa,
+    Dosen,
     Jadwal,
     PengajuanKonsultasi
 )
@@ -36,6 +39,7 @@ konsultasi_bp = Blueprint(
 
 # Validasi hak akses mahasiswa
 def validasi_mahasiswa():
+
     if (
         current_user.role != "mahasiswa"
         or current_user.status_akun != "aktif"
@@ -53,11 +57,16 @@ def validasi_mahasiswa():
     return mahasiswa
 
 
-# Halaman utama modul konsultasi
+# Halaman utama konsultasi
 @konsultasi_bp.route("/")
 @login_required
 def index():
-    return redirect(url_for("konsultasi.status"))
+
+    validasi_mahasiswa()
+
+    return redirect(
+        url_for("konsultasi.status")
+    )
 
 
 # KF-05 - Pengajuan konsultasi
@@ -67,31 +76,16 @@ def index():
 )
 @login_required
 def pengajuan():
+
     mahasiswa = validasi_mahasiswa()
 
-    if mahasiswa.id_dosen_pa is None:
-        flash("Anda belum memiliki dosen PA.", "error")
-        return redirect(url_for("konsultasi.status"))
-
-    dosen_pa = db.session.get(
-        User,
-        mahasiswa.id_dosen_pa
-    )
-
-    if (
-        not dosen_pa
-        or dosen_pa.role != "dosen"
-        or dosen_pa.status_akun != "aktif"
-    ):
-        flash("Dosen PA tidak aktif.", "error")
-        return redirect(url_for("konsultasi.status"))
-
-    # Perlindungan CSRF
+    # Perlindungan CSRF sementara
     if "csrf_konsultasi" not in session:
         session["csrf_konsultasi"] = token_urlsafe(32)
 
-    # Memproses formulir pengajuan
+    # Memproses pengajuan konsultasi
     if request.method == "POST":
+
         token = request.form.get("csrf_token", "")
 
         if not compare_digest(
@@ -109,6 +103,7 @@ def pengajuan():
         keterangan = request.form.get("keterangan", "")
 
         if not id_jadwal or id_jadwal <= 0:
+
             flash(
                 "Silakan memilih jadwal konsultasi.",
                 "error"
@@ -126,22 +121,53 @@ def pengajuan():
         )
 
         if hasil["berhasil"]:
+
             flash(hasil["pesan"], "success")
-            return redirect(url_for("konsultasi.status"))
+
+            return redirect(
+                url_for("konsultasi.status")
+            )
 
         flash(hasil["pesan"], "error")
-        return redirect(url_for("konsultasi.pengajuan"))
+
+        return redirect(
+            url_for("konsultasi.pengajuan")
+        )
 
     # Waktu sekarang dalam WITA
     zona_wita = ZoneInfo("Asia/Makassar")
     sekarang = datetime.now(zona_wita)
 
-    # Mengambil jadwal dosen PA
-    daftar_jadwal = Jadwal.query.filter_by(
-        id_dosen=mahasiswa.id_dosen_pa,
-        status_jadwal="tersedia"
+    # Daftar dosen terdaftar dan aktif
+    daftar_dosen = db.session.query(
+        Dosen,
+        User
+    ).join(
+        User,
+        Dosen.id_user == User.id_user
     ).filter(
-        ~db.exists().where(
+        User.role == "dosen",
+        User.status_akun == "aktif"
+    ).order_by(
+        User.nama.asc()
+    ).all()
+
+    # Jadwal dosen aktif yang tersedia
+    daftar_jadwal = db.session.query(
+        Jadwal,
+        Dosen,
+        User
+    ).join(
+        Dosen,
+        Jadwal.id_dosen == Dosen.id_user
+    ).join(
+        User,
+        Dosen.id_user == User.id_user
+    ).filter(
+        Jadwal.status_jadwal == "tersedia",
+        User.role == "dosen",
+        User.status_akun == "aktif",
+        ~exists().where(
             PengajuanKonsultasi.id_jadwal_aktif
             == Jadwal.id_jadwal
         )
@@ -150,19 +176,33 @@ def pengajuan():
         Jadwal.jam_mulai.asc()
     ).all()
 
-    # Menyaring jadwal yang belum berlalu
-    jadwal_tersedia = [
-        j for j in daftar_jadwal
-        if datetime.combine(
-            j.tanggal,
-            j.jam_mulai
-        ).replace(tzinfo=zona_wita) > sekarang
-    ]
+    jadwal_tersedia = []
+
+    for jadwal, dosen, akun_dosen in daftar_jadwal:
+
+        waktu_jadwal = datetime.combine(
+            jadwal.tanggal,
+            jadwal.jam_mulai
+        ).replace(tzinfo=zona_wita)
+
+        if waktu_jadwal > sekarang:
+
+            jadwal_tersedia.append({
+                "id_jadwal": jadwal.id_jadwal,
+                "id_dosen": dosen.id_user,
+                "nama_dosen": akun_dosen.nama,
+                "nidn": dosen.nidn,
+                "bidang_keahlian": dosen.bidang_keahlian,
+                "tanggal": jadwal.tanggal,
+                "jam_mulai": jadwal.jam_mulai,
+                "jam_selesai": jadwal.jam_selesai,
+                "lokasi": jadwal.lokasi
+            })
 
     return render_template(
         "konsultasi/pengajuan.html",
         mahasiswa=mahasiswa,
-        dosen_pa=dosen_pa,
+        daftar_dosen=daftar_dosen,
         daftar_jadwal=jadwal_tersedia,
         csrf_token=session["csrf_konsultasi"]
     )
@@ -172,6 +212,7 @@ def pengajuan():
 @konsultasi_bp.route("/status")
 @login_required
 def status():
+
     mahasiswa = validasi_mahasiswa()
 
     daftar_pengajuan = db.session.query(

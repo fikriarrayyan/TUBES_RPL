@@ -81,7 +81,7 @@ CREATE TABLE IF NOT EXISTS `mahasiswa` (
   `angkatan` year(4) NOT NULL,
   PRIMARY KEY (`id_user`),
   UNIQUE KEY `nim` (`nim`),
-  CONSTRAINT `mahasiswa_ibfk_1` FOREIGN KEY (`id_user`) REFERENCES `users` (`id_user`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `mahasiswa_ibfk_1` FOREIGN KEY (`id_user`) REFERENCES `users` (`id_user`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 
