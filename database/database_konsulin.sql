@@ -73,15 +73,20 @@ CREATE TABLE IF NOT EXISTS `jadwal` (
 
 -- Data exporting was unselected.
 
+
 -- Dumping structure for table konsulin.mahasiswa
 CREATE TABLE IF NOT EXISTS `mahasiswa` (
   `id_user` bigint(20) unsigned NOT NULL,
   `nim` varchar(30) NOT NULL,
   `angkatan` year(4) NOT NULL,
+  `id_dosen_pa` bigint(20) unsigned DEFAULT NULL,
   PRIMARY KEY (`id_user`),
   UNIQUE KEY `nim` (`nim`),
-  CONSTRAINT `mahasiswa_ibfk_1` FOREIGN KEY (`id_user`) REFERENCES `users` (`id_user`) ON DELETE CASCADE ON UPDATE CASCADE
+  KEY `fk_mahasiswa_dosen_pa` (`id_dosen_pa`),
+  CONSTRAINT `mahasiswa_ibfk_1` FOREIGN KEY (`id_user`) REFERENCES `users` (`id_user`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_mahasiswa_dosen_pa` FOREIGN KEY (`id_dosen_pa`) REFERENCES `dosen` (`id_user`) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 
 -- Data exporting was unselected.
 
@@ -103,6 +108,8 @@ CREATE TABLE IF NOT EXISTS `notifikasi` (
 -- Data exporting was unselected.
 
 -- Dumping structure for table konsulin.pengajuan_konsultasi
+
+-- Dumping structure for table konsulin.pengajuan_konsultasi
 CREATE TABLE IF NOT EXISTS `pengajuan_konsultasi` (
   `id_pengajuan` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `id_mahasiswa` bigint(20) unsigned NOT NULL,
@@ -114,7 +121,21 @@ CREATE TABLE IF NOT EXISTS `pengajuan_konsultasi` (
   `jadwal_alternatif` datetime DEFAULT NULL,
   `catatan_dosen` text DEFAULT NULL,
   `diperbarui_pada` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+
+  `id_jadwal_aktif` bigint(20) unsigned GENERATED ALWAYS AS (
+    CASE
+      WHEN `status_pengajuan` IN (
+        'menunggu',
+        'diterima',
+        'menunggu_konfirmasi_alternatif'
+      )
+      THEN `id_jadwal`
+      ELSE NULL
+    END
+  ) STORED,
+
   PRIMARY KEY (`id_pengajuan`),
+  UNIQUE KEY `uq_pengajuan_jadwal_aktif` (`id_jadwal_aktif`),
   KEY `fk_pengajuan_jadwal` (`id_jadwal`),
   KEY `idx_pengajuan_mahasiswa` (`id_mahasiswa`),
   KEY `idx_pengajuan_status` (`status_pengajuan`),

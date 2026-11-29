@@ -1,11 +1,21 @@
 
 from flask import Flask
-from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import text
 
 from config import Config
+from extensions import db
 
-db = SQLAlchemy()
+from models import (
+    User,
+    Mahasiswa,
+    Dosen,
+    Admin,
+    Jadwal,
+    PengajuanKonsultasi,
+    RiwayatKonsultasi,
+    Notifikasi,
+    AktivitasSistem
+)
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -32,6 +42,35 @@ def cek_database():
     except Exception as error:
         return f"Koneksi database gagal: {error}", 500
 
+@app.route("/cek-model")
+def cek_model():
+    try:
+        tabel = [
+            User,
+            Mahasiswa,
+            Dosen,
+            Admin,
+            Jadwal,
+            PengajuanKonsultasi,
+            RiwayatKonsultasi,
+            Notifikasi,
+            AktivitasSistem
+        ]
 
+        hasil = []
+
+        for model in tabel:
+            jumlah = model.query.count()
+            hasil.append(
+                f"<li>{model.__tablename__}: {jumlah} data</li>"
+            )
+
+        return (
+            "<h2>Pengujian Model KonsulIn Berhasil</h2>"
+            "<ul>" + "".join(hasil) + "</ul>"
+        )
+
+    except Exception as error:
+        return f"Pengujian gagal: {error}", 500
 if __name__ == "__main__":
     app.run(debug=True)
