@@ -77,23 +77,6 @@ class Mahasiswa(db.Model):
         nullable=False
     )
 
-    id_dosen_pa = db.Column(
-        BIGINT(unsigned=True),
-        db.ForeignKey(
-            "dosen.id_user",
-            name="fk_mahasiswa_dosen_pa",
-            onupdate="CASCADE",
-            ondelete="RESTRICT"
-        ),
-        nullable=True
-    )
-
-    dosen_pa = db.relationship(
-        "Dosen",
-        foreign_keys=[id_dosen_pa],
-        backref="mahasiswa_bimbingan"
-    )
-
 # =====================================================
 # 3. TABEL DOSEN
 # =====================================================
@@ -111,7 +94,7 @@ class Dosen(db.Model):
         primary_key=True
     )
 
-    nip = db.Column(
+    nidn = db.Column(
         db.String(30),
         unique=True,
         nullable=False
@@ -254,11 +237,10 @@ class PengajuanKonsultasi(db.Model):
     status_pengajuan = db.Column(
         db.Enum(
             "menunggu",
-            "diterima",
+            "disetujui",
             "ditolak",
-            "menunggu_konfirmasi_alternatif",
-            "selesai",
-            "dibatalkan"
+            "alternatif",
+            "selesai"
         ),
         nullable=False,
         server_default="menunggu"
@@ -287,11 +269,7 @@ class PengajuanKonsultasi(db.Model):
         Computed(
             """
             CASE
-                WHEN status_pengajuan IN (
-                    'menunggu',
-                    'diterima',
-                    'menunggu_konfirmasi_alternatif'
-                )
+                WHEN status_pengajuan IN ('menunggu', 'disetujui')
                 THEN id_jadwal
                 ELSE NULL
             END

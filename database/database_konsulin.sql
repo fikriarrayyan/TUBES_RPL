@@ -15,11 +15,11 @@
 /*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
 
 
--- Dumping database structure for konsulin
-CREATE DATABASE IF NOT EXISTS `konsulin` /*!40100 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci */;
-USE `konsulin`;
+-- Dumping database structure for konsulin_db
+CREATE DATABASE IF NOT EXISTS `konsulin_db` /*!40100 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci */;
+USE `konsulin_db`;
 
--- Dumping structure for table konsulin.admin
+-- Dumping structure for table konsulin_db.admin
 CREATE TABLE IF NOT EXISTS `admin` (
   `id_user` bigint(20) unsigned NOT NULL,
   PRIMARY KEY (`id_user`),
@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS `admin` (
 
 -- Data exporting was unselected.
 
--- Dumping structure for table konsulin.aktivitas_sistem
+-- Dumping structure for table konsulin_db.aktivitas_sistem
 CREATE TABLE IF NOT EXISTS `aktivitas_sistem` (
   `id_aktivitas` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `id_user` bigint(20) unsigned DEFAULT NULL,
@@ -43,19 +43,19 @@ CREATE TABLE IF NOT EXISTS `aktivitas_sistem` (
 
 -- Data exporting was unselected.
 
--- Dumping structure for table konsulin.dosen
+-- Dumping structure for table konsulin_db.dosen
 CREATE TABLE IF NOT EXISTS `dosen` (
   `id_user` bigint(20) unsigned NOT NULL,
-  `nip` varchar(30) NOT NULL,
+  `nidn` varchar(30) NOT NULL,
   `bidang_keahlian` varchar(150) DEFAULT NULL,
   PRIMARY KEY (`id_user`),
-  UNIQUE KEY `nip` (`nip`),
+  UNIQUE KEY `nidn` (`nidn`),
   CONSTRAINT `dosen_ibfk_1` FOREIGN KEY (`id_user`) REFERENCES `users` (`id_user`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Data exporting was unselected.
 
--- Dumping structure for table konsulin.jadwal
+-- Dumping structure for table konsulin_db.jadwal
 CREATE TABLE IF NOT EXISTS `jadwal` (
   `id_jadwal` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `id_dosen` bigint(20) unsigned NOT NULL,
@@ -74,23 +74,20 @@ CREATE TABLE IF NOT EXISTS `jadwal` (
 -- Data exporting was unselected.
 
 
--- Dumping structure for table konsulin.mahasiswa
+-- Dumping structure for table konsulin_db.mahasiswa
 CREATE TABLE IF NOT EXISTS `mahasiswa` (
   `id_user` bigint(20) unsigned NOT NULL,
   `nim` varchar(30) NOT NULL,
   `angkatan` year(4) NOT NULL,
-  `id_dosen_pa` bigint(20) unsigned DEFAULT NULL,
   PRIMARY KEY (`id_user`),
   UNIQUE KEY `nim` (`nim`),
-  KEY `fk_mahasiswa_dosen_pa` (`id_dosen_pa`),
   CONSTRAINT `mahasiswa_ibfk_1` FOREIGN KEY (`id_user`) REFERENCES `users` (`id_user`) ON DELETE CASCADE ON UPDATE CASCADE,
-  CONSTRAINT `fk_mahasiswa_dosen_pa` FOREIGN KEY (`id_dosen_pa`) REFERENCES `dosen` (`id_user`) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 
 -- Data exporting was unselected.
 
--- Dumping structure for table konsulin.notifikasi
+-- Dumping structure for table konsulin_db.notifikasi
 CREATE TABLE IF NOT EXISTS `notifikasi` (
   `id_notifikasi` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `id_user_penerima` bigint(20) unsigned NOT NULL,
@@ -107,9 +104,9 @@ CREATE TABLE IF NOT EXISTS `notifikasi` (
 
 -- Data exporting was unselected.
 
--- Dumping structure for table konsulin.pengajuan_konsultasi
+-- Dumping structure for table konsulin_db.pengajuan_konsultasi
 
--- Dumping structure for table konsulin.pengajuan_konsultasi
+-- Dumping structure for table konsulin_db.pengajuan_konsultasi
 CREATE TABLE IF NOT EXISTS `pengajuan_konsultasi` (
   `id_pengajuan` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `id_mahasiswa` bigint(20) unsigned NOT NULL,
@@ -117,18 +114,14 @@ CREATE TABLE IF NOT EXISTS `pengajuan_konsultasi` (
   `topik` varchar(200) NOT NULL,
   `keterangan` text DEFAULT NULL,
   `tanggal_pengajuan` datetime NOT NULL DEFAULT current_timestamp(),
-  `status_pengajuan` enum('menunggu','diterima','ditolak','menunggu_konfirmasi_alternatif','selesai','dibatalkan') NOT NULL DEFAULT 'menunggu',
+  `status_pengajuan` enum('menunggu','disetujui','ditolak','alternatif','selesai') NOT NULL DEFAULT 'menunggu',
   `jadwal_alternatif` datetime DEFAULT NULL,
   `catatan_dosen` text DEFAULT NULL,
   `diperbarui_pada` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
 
   `id_jadwal_aktif` bigint(20) unsigned GENERATED ALWAYS AS (
     CASE
-      WHEN `status_pengajuan` IN (
-        'menunggu',
-        'diterima',
-        'menunggu_konfirmasi_alternatif'
-      )
+      WHEN `status_pengajuan` IN ('menunggu', 'disetujui')
       THEN `id_jadwal`
       ELSE NULL
     END
@@ -145,7 +138,7 @@ CREATE TABLE IF NOT EXISTS `pengajuan_konsultasi` (
 
 -- Data exporting was unselected.
 
--- Dumping structure for table konsulin.riwayat_konsultasi
+-- Dumping structure for table konsulin_db.riwayat_konsultasi
 CREATE TABLE IF NOT EXISTS `riwayat_konsultasi` (
   `id_riwayat` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `id_pengajuan` bigint(20) unsigned NOT NULL,
@@ -160,7 +153,7 @@ CREATE TABLE IF NOT EXISTS `riwayat_konsultasi` (
 
 -- Data exporting was unselected.
 
--- Dumping structure for table konsulin.users
+-- Dumping structure for table konsulin_db.users
 CREATE TABLE IF NOT EXISTS `users` (
   `id_user` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `nama` varchar(100) NOT NULL,
