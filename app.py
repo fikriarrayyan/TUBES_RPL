@@ -1,4 +1,3 @@
-
 from flask import Flask
 from sqlalchemy import text
 
@@ -6,6 +5,7 @@ from config import Config
 from extensions import db, login_manager
 from routes import register_blueprints
 
+# Import model agar terdaftar pada metadata SQLAlchemy.
 from models import (
     User,
     Mahasiswa,
@@ -15,7 +15,7 @@ from models import (
     PengajuanKonsultasi,
     RiwayatKonsultasi,
     Notifikasi,
-    AktivitasSistem
+    AktivitasSistem,
 )
 
 
@@ -31,6 +31,7 @@ app.config.from_object(Config)
 # INISIALISASI DATABASE
 # =====================================================
 
+# Gunakan instance db dari extensions.py.
 db.init_app(app)
 
 
@@ -40,24 +41,17 @@ db.init_app(app)
 
 login_manager.init_app(app)
 
-# Endpoint login belum ditentukan karena perlu disesuaikan
-# dengan route autentikasi yang digunakan kelompok.
-
 
 @login_manager.user_loader
 def load_user(user_id):
-
     try:
         id_user = int(user_id)
     except (TypeError, ValueError):
         return None
 
-    user = db.session.get(
-        User,
-        id_user
-    )
+    user = db.session.get(User, id_user)
 
-    if not user or user.status_akun != "aktif":
+    if user is None or user.status_akun != "aktif":
         return None
 
     return user
@@ -76,7 +70,6 @@ register_blueprints(app)
 
 @app.route("/")
 def home():
-
     return """
     <h1>Selamat Datang di KonsulIn</h1>
     <p>
@@ -92,23 +85,17 @@ def home():
 
 @app.route("/cek-database")
 def cek_database():
-
     if not app.debug:
         return "Not Found", 404
 
     try:
-
         with db.engine.connect() as connection:
             connection.execute(text("SELECT 1"))
 
         return "Koneksi database KonsulIn berhasil!"
 
     except Exception:
-
-        app.logger.exception(
-            "Koneksi database gagal"
-        )
-
+        app.logger.exception("Koneksi database gagal")
         return "Koneksi database gagal.", 500
 
 
@@ -118,12 +105,10 @@ def cek_database():
 
 @app.route("/cek-model")
 def cek_model():
-
     if not app.debug:
         return "Not Found", 404
 
     try:
-
         tabel = [
             User,
             Mahasiswa,
@@ -133,13 +118,12 @@ def cek_model():
             PengajuanKonsultasi,
             RiwayatKonsultasi,
             Notifikasi,
-            AktivitasSistem
+            AktivitasSistem,
         ]
 
         hasil = []
 
         for model in tabel:
-
             jumlah = model.query.count()
 
             hasil.append(
@@ -153,11 +137,7 @@ def cek_model():
         )
 
     except Exception:
-
-        app.logger.exception(
-            "Pengujian model gagal"
-        )
-
+        app.logger.exception("Pengujian model gagal")
         return "Pengujian model gagal.", 500
 
 
