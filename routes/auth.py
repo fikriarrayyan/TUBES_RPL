@@ -32,4 +32,4 @@ def dashboard():
     if current_user.role == "dosen":
         return render_template("dashboard_dosen.html")
     return render_template("dashboard_mahasiswa.html")
-    return f"Halo {current_user.nama}, peran: {current_user.role}. <a href='/logout'>Keluar</a>"
+    
