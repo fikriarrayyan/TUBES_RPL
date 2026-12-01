@@ -29,4 +29,7 @@ def logout():
 @auth.route("/dashboard")
 @login_required
 def dashboard():
-    return f"Halo {current_user.nama}, peran: {current_user.role}. <a href='/logout'>Keluar</a>"
+    if current_user.role == "dosen":
+        return render_template("dashboard_dosen.html")
+    return render_template("dashboard_mahasiswa.html")
+    
