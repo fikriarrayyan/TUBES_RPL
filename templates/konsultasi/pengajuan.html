@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Ajukan Konsultasi - KonsulIn{% endblock %}
+{% block content %}
+<style>
+  .k-form {max-width:760px;margin:24px auto;}
+  .k-form label {display:block;font-weight:bold;margin:18px 0 8px;}
+  .k-form select,.k-form input:not([type=hidden]),.k-form textarea {width:100%;padding:12px;border:1px solid #aaa;border-radius:6px;background:#fff;color:#111;font:inherit;}
+  .k-form textarea {resize:vertical;}
+  .k-action {display:inline-block;background:#111;color:#fff;padding:12px 18px;border:1px solid #111;border-radius:6px;text-decoration:none;font:inherit;cursor:pointer;}
+  .k-action:disabled {opacity:.45;cursor:not-allowed;}
+  .k-link {color:#111;}
+  .k-message {border:1px solid #777;padding:12px;border-radius:6px;margin:12px 0;}
+  .k-form .card {border:1px solid #bbb;}
+  .k-form h1 {margin-bottom:8px;}
+  .k-actions {display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:24px;}
+</style>
+<section class="k-form">
+  <a class="k-link" href="{{ url_for('auth.dashboard') }}">&larr; Dashboard</a>
+  <h1>Pengajuan Konsultasi</h1>
+  <p class="muted">Pilih dosen dan jadwal yang tersedia untuk mengajukan konsultasi akademik.</p>
+  {% for kategori, pesan in get_flashed_messages(with_categories=true) %}
+    <div class="k-message" role="alert">{{ pesan }}</div>
+  {% endfor %}
+  <div class="card">
+    <h3>Formulir pengajuan</h3>
+    <form method="POST" action="{{ url_for('konsultasi.pengajuan') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="dosen">Dosen tujuan</label>
+      <select id="dosen" required>
+        <option value="">Pilih dosen</option>
+        {% for dosen, akun_dosen in daftar_dosen %}
+          <option value="{{ dosen.id_user }}">{{ akun_dosen.nama }}{% if dosen.bidang_keahlian %} — {{ dosen.bidang_keahlian }}{% endif %}</option>
+        {% endfor %}
+      </select>
+      <label for="id_jadwal">Jadwal konsultasi</label>
+      <select id="id_jadwal" name="id_jadwal" required>
+        <option value="">Pilih jadwal</option>
+        {% for jadwal in daftar_jadwal %}
+          <option value="{{ jadwal.id_jadwal }}" data-dosen="{{ jadwal.id_dosen }}">{{ jadwal.nama_dosen }} | {{ jadwal.tanggal.strftime('%d-%m-%Y') }} | {{ jadwal.jam_mulai.strftime('%H:%M') }}–{{ jadwal.jam_selesai.strftime('%H:%M') }} WITA{% if jadwal.lokasi %} | {{ jadwal.lokasi }}{% endif %}</option>
+        {% endfor %}
+      </select>
+      <p class="muted" id="info-jadwal" aria-live="polite">{% if not daftar_jadwal %}Belum ada jadwal konsultasi yang tersedia.{% else %}Pilih dosen untuk melihat jadwalnya.{% endif %}</p>
+      <label for="topik">Topik konsultasi</label>
+      <input id="topik" name="topik" maxlength="200" required placeholder="Contoh: Konsultasi rencana studi">
+      <label for="keterangan">Keterangan (opsional)</label>
+      <textarea id="keterangan" name="keterangan" rows="4" placeholder="Jelaskan hal yang ingin dikonsultasikan"></textarea>
+      <div class="k-actions">
+        <button class="k-action" id="kirim" type="submit" {% if not daftar_jadwal %}disabled{% endif %}>Ajukan Konsultasi</button>
+        <a class="k-link" href="{{ url_for('konsultasi.status') }}">Lihat status pengajuan</a>
+      </div>
+    </form>
+  </div>
+</section>
+<script>
+  (() => {
+    const dosen = document.getElementById('dosen');
+    const jadwal = document.getElementById('id_jadwal');
+    const info = document.getElementById('info-jadwal');
+    const kirim = document.getElementById('kirim');
+    const opsi = Array.from(jadwal.options).slice(1);
+    function perbaruiJadwal() {
+      jadwal.length = 1;
+      const cocok = opsi.filter(o => o.dataset.dosen === dosen.value);
+      cocok.forEach(o => jadwal.appendChild(o));
+      jadwal.disabled = cocok.length === 0;
+      kirim.disabled = true;
+      info.textContent = !opsi.length ? 'Belum ada jadwal konsultasi yang tersedia.' : !dosen.value ? 'Pilih dosen untuk melihat jadwalnya.' : cocok.length ? 'Pilih salah satu jadwal yang tersedia (WITA).' : 'Dosen ini belum memiliki jadwal yang tersedia.';
+    }
+    dosen.addEventListener('change', perbaruiJadwal);
+    jadwal.addEventListener('change', () => { kirim.disabled = !jadwal.value; });
+    perbaruiJadwal();
+  })();
+</script>
+{% endblock %}
