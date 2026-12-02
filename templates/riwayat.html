@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Riwayat Konsultasi - KonsulIn{% endblock %}
+{% block content %}
+<section class="container" style="max-width:1100px;margin:32px auto;padding:0 18px;">
+  <p class="eyebrow">ARSIP KONSULTASI</p>
+  <h1 style="margin:0 0 8px;">Riwayat Konsultasi</h1>
+  <p class="muted">Daftar konsultasi yang telah diselesaikan dan tercatat di sistem.</p>
+
+  {% if daftar_riwayat %}
+    <div style="display:grid;gap:14px;margin-top:22px;">
+      {% for riwayat, pengajuan, jadwal, akun_dosen, akun_mahasiswa in daftar_riwayat %}
+      <article class="card" style="padding:20px;border:1px solid var(--border, #ddd);">
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div>
+            <span style="display:inline-block;padding:5px 10px;border:1px solid #111;border-radius:20px;font-size:12px;">Selesai</span>
+            <h2 style="margin:12px 0 6px;">{{ riwayat.topik }}</h2>
+          </div>
+          <strong>{{ riwayat.tanggal_konsultasi.strftime('%d-%m-%Y %H:%M') }} WITA</strong>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-top:12px;">
+          <div><small class="muted">Dosen</small><div>{{ akun_dosen.nama }}</div></div>
+          <div><small class="muted">Mahasiswa</small><div>{{ akun_mahasiswa.nama }}</div></div>
+          <div><small class="muted">Waktu terjadwal</small><div>{{ jadwal.jam_mulai.strftime('%H:%M') }} - {{ jadwal.jam_selesai.strftime('%H:%M') }} WITA</div></div>
+          <div><small class="muted">Lokasi</small><div>{{ jadwal.lokasi or '-' }}</div></div>
+        </div>
+        {% if riwayat.catatan %}
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid #ddd;">
+          <strong>Catatan konsultasi</strong>
+          <p style="white-space:pre-wrap;margin-bottom:0;">{{ riwayat.catatan }}</p>
+        </div>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card" style="margin-top:22px;padding:42px 20px;text-align:center;border:1px dashed #aaa;">
+      <h2 style="margin-top:0;">Belum ada riwayat konsultasi</h2>
+      <p class="muted">Riwayat akan muncul setelah konsultasi diselesaikan dan dicatat oleh dosen.</p>
+      {% if current_user.role == 'mahasiswa' %}
+        <a href="{{ url_for('konsultasi.pengajuan') }}" class="btn btn-primary">Ajukan konsultasi</a>
+      {% elif current_user.role == 'dosen' %}
+        <a href="{{ url_for('konsultasi.pengajuan_dosen') }}" class="btn btn-primary">Lihat pengajuan masuk</a>
+      {% endif %}
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
