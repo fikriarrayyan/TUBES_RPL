@@ -1,0 +1,400 @@
+"""Modul 2 (Developer 2): Daftar Dosen, Informasi Dosen, dan Jadwal Konsultasi."""
+
+from datetime import date, datetime
+from functools import wraps
+
+from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+from sqlalchemy import or_
+
+from extensions import db
+from models import Dosen, Jadwal, PengajuanKonsultasi, User
+from utils.activity import catat_aktivitas
+from utils.security import validate_csrf_token
+
+jadwal_bp = Blueprint("jadwal", __name__, url_prefix="/jadwal")
+
+
+def dosen_required(view):
+    """Pembatas akses: hanya dosen terautentikasi (atau admin) yang boleh mengelola jadwal."""
+    @wraps(view)
+    @login_required
+    def wrapped(*args, **kwargs):
+        if current_user.role not in ("dosen", "admin"):
+            flash("Hanya dosen yang dapat mengelola jadwal konsultasi.", "warning")
+            return redirect(url_for("jadwal.index"))
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+def _page_dari_request():
+    try:
+        return max(1, int(request.args.get("hal", "1")))
+    except (TypeError, ValueError):
+        return 1
+
+
+@jadwal_bp.route("")
+@jadwal_bp.route("/")
+@login_required
+def index():
+    """Daftar slot jadwal konsultasi dosen dengan pencarian dan filter."""
+    q = request.args.get("q", "").strip()
+    id_dosen = request.args.get("id_dosen", "").strip()
+    tanggal_str = request.args.get("tanggal", "").strip()
+    status = request.args.get("status", "").strip().lower()
+
+    query = Jadwal.query.join(Jadwal.dosen).join(Dosen.user).filter(User.status_akun == "aktif")
+
+    if q:
+        pola = f"%{q}%"
+        query = query.filter(
+            or_(
+                User.nama.like(pola),
+                Dosen.nidn.like(pola),
+                Jadwal.lokasi.like(pola),
+            )
+        )
+
+    if id_dosen.isdigit():
+        query = query.filter(Jadwal.id_dosen == int(id_dosen))
+
+    if tanggal_str:
+        try:
+            filter_tgl = datetime.strptime(tanggal_str, "%Y-%m-%d").date()
+            query = query.filter(Jadwal.tanggal == filter_tgl)
+        except ValueError:
+            pass
+
+    if status in ("tersedia", "terisi", "nonaktif"):
+        query = query.filter(Jadwal.status_jadwal == status)
+
+    data = query.order_by(
+        Jadwal.tanggal.desc(),
+        Jadwal.jam_mulai.asc(),
+    ).paginate(page=_page_dari_request(), per_page=12, error_out=False)
+
+    daftar_dosen = (
+        Dosen.query.join(Dosen.user)
+        .filter(User.status_akun == "aktif")
+        .order_by(User.nama)
+        .all()
+    )
+
+    return render_template(
+        "jadwal/index.html",
+        data=data,
+        daftar_dosen=daftar_dosen,
+        q=q,
+        id_dosen=id_dosen,
+        tanggal_str=tanggal_str,
+        status=status,
+    )
+
+
+@jadwal_bp.route("/dosen")
+@login_required
+def daftar_dosen():
+    """Daftar dan informasi profil dosen pembimbing."""
+    q = request.args.get("q", "").strip()
+    bidang = request.args.get("bidang", "").strip()
+
+    query = Dosen.query.join(Dosen.user).filter(User.status_akun == "aktif")
+
+    if q:
+        pola = f"%{q}%"
+        query = query.filter(
+            or_(
+                User.nama.like(pola),
+                User.email.like(pola),
+                Dosen.nidn.like(pola),
+                Dosen.bidang_keahlian.like(pola),
+            )
+        )
+
+    if bidang:
+        query = query.filter(Dosen.bidang_keahlian.like(f"%{bidang}%"))
+
+    data = query.order_by(User.nama).paginate(
+        page=_page_dari_request(), per_page=12, error_out=False
+    )
+
+    daftar_bidang = [
+        b[0]
+        for b in db.session.query(Dosen.bidang_keahlian)
+        .join(Dosen.user)
+        .filter(User.status_akun == "aktif", Dosen.bidang_keahlian.isnot(None))
+        .distinct()
+        .order_by(Dosen.bidang_keahlian)
+        .all()
+    ]
+
+    return render_template(
+        "jadwal/dosen_list.html",
+        data=data,
+        daftar_bidang=daftar_bidang,
+        q=q,
+        bidang=bidang,
+    )
+
+
+@jadwal_bp.route("/dosen/<int:id_user>")
+@login_required
+def detail_dosen(id_user):
+    """Profil lengkap dosen beserta daftar jadwal konsultasinya."""
+    dosen = db.get_or_404(Dosen, id_user)
+    jadwal_aktif = (
+        Jadwal.query.filter_by(id_dosen=dosen.id_user, status_jadwal="tersedia")
+        .order_by(Jadwal.tanggal.asc(), Jadwal.jam_mulai.asc())
+        .all()
+    )
+    riwayat_jadwal = (
+        Jadwal.query.filter(
+            Jadwal.id_dosen == dosen.id_user,
+            Jadwal.status_jadwal != "tersedia",
+        )
+        .order_by(Jadwal.tanggal.desc())
+        .limit(10)
+        .all()
+    )
+
+    return render_template(
+        "jadwal/dosen_detail.html",
+        dosen=dosen,
+        jadwal_aktif=jadwal_aktif,
+        riwayat_jadwal=riwayat_jadwal,
+    )
+
+
+@jadwal_bp.route("/kelola")
+@dosen_required
+def kelola():
+    """Halaman dosen untuk mengelola slot jadwal konsultasinya."""
+    dosen = current_user.dosen
+    if not dosen and current_user.role == "admin":
+        flash("Sebagai admin, Anda dapat melihat seluruh jadwal di menu Jadwal Dosen.", "info")
+        return redirect(url_for("jadwal.index"))
+
+    if not dosen:
+        flash("Profil dosen tidak ditemukan.", "danger")
+        return redirect(url_for("jadwal.index"))
+
+    periode = request.args.get("periode", "semua").strip().lower()
+    status = request.args.get("status", "").strip().lower()
+
+    query = Jadwal.query.filter_by(id_dosen=dosen.id_user)
+    hari_ini = date.today()
+
+    if periode == "mendatang":
+        query = query.filter(Jadwal.tanggal >= hari_ini)
+    elif periode == "lewat":
+        query = query.filter(Jadwal.tanggal < hari_ini)
+
+    if status in ("tersedia", "terisi", "nonaktif"):
+        query = query.filter(Jadwal.status_jadwal == status)
+
+    data = query.order_by(
+        Jadwal.tanggal.desc(),
+        Jadwal.jam_mulai.asc(),
+    ).paginate(page=_page_dari_request(), per_page=15, error_out=False)
+
+    total_tersedia = Jadwal.query.filter_by(id_dosen=dosen.id_user, status_jadwal="tersedia").count()
+    total_terisi = Jadwal.query.filter_by(id_dosen=dosen.id_user, status_jadwal="terisi").count()
+    total_nonaktif = Jadwal.query.filter_by(id_dosen=dosen.id_user, status_jadwal="nonaktif").count()
+
+    return render_template(
+        "jadwal/kelola.html",
+        data=data,
+        periode=periode,
+        status=status,
+        total_tersedia=total_tersedia,
+        total_terisi=total_terisi,
+        total_nonaktif=total_nonaktif,
+    )
+
+
+@jadwal_bp.route("/tambah", methods=["GET", "POST"])
+@dosen_required
+def tambah():
+    dosen = current_user.dosen
+    if not dosen:
+        flash("Profil dosen tidak ditemukan.", "danger")
+        return redirect(url_for("jadwal.index"))
+
+    if request.method == "POST":
+        validate_csrf_token()
+        hasil, pesan = _simpan_jadwal(None, dosen.id_user)
+        if hasil:
+            flash(pesan, "success")
+            return redirect(url_for("jadwal.kelola"))
+        flash(pesan, "danger")
+
+    return render_template("jadwal/form.html", item=None)
+
+
+@jadwal_bp.route("/<int:id_jadwal>/edit", methods=["GET", "POST"])
+@dosen_required
+def edit(id_jadwal):
+    item = db.get_or_404(Jadwal, id_jadwal)
+
+    if current_user.role != "admin" and item.id_dosen != current_user.id_user:
+        flash("Anda tidak memiliki izin mengubah jadwal milik dosen lain.", "danger")
+        return redirect(url_for("jadwal.kelola"))
+
+    if request.method == "POST":
+        validate_csrf_token()
+        hasil, pesan = _simpan_jadwal(item, item.id_dosen)
+        if hasil:
+            flash(pesan, "success")
+            return redirect(url_for("jadwal.kelola"))
+        flash(pesan, "danger")
+
+    return render_template("jadwal/form.html", item=item)
+
+
+def _simpan_jadwal(item, id_dosen):
+    tanggal_str = request.form.get("tanggal", "").strip()
+    jam_mulai_str = request.form.get("jam_mulai", "").strip()
+    jam_selesai_str = request.form.get("jam_selesai", "").strip()
+    lokasi = request.form.get("lokasi", "").strip()
+    status_jadwal = request.form.get("status_jadwal", "tersedia").strip().lower()
+
+    errors = []
+    if not tanggal_str:
+        errors.append("Tanggal konsultasi wajib diisi.")
+    if not jam_mulai_str or not jam_selesai_str:
+        errors.append("Jam mulai dan jam selesai wajib diisi.")
+    if len(lokasi) < 3:
+        errors.append("Lokasi konsultasi minimal 3 karakter.")
+    if status_jadwal not in ("tersedia", "terisi", "nonaktif"):
+        errors.append("Status jadwal tidak valid.")
+
+    tanggal = jam_mulai = jam_selesai = None
+
+    if not errors:
+        try:
+            tanggal = datetime.strptime(tanggal_str, "%Y-%m-%d").date()
+        except ValueError:
+            errors.append("Format tanggal tidak valid (harus YYYY-MM-DD).")
+
+        try:
+            jam_mulai = datetime.strptime(jam_mulai_str, "%H:%M").time()
+            jam_selesai = datetime.strptime(jam_selesai_str, "%H:%M").time()
+            if jam_selesai <= jam_mulai:
+                errors.append("Jam selesai harus lebih akhir dari jam mulai.")
+        except ValueError:
+            errors.append("Format jam tidak valid (harus HH:MM).")
+
+    if not errors and tanggal and jam_mulai and jam_selesai:
+        query_bentrok = Jadwal.query.filter(
+            Jadwal.id_dosen == id_dosen,
+            Jadwal.tanggal == tanggal,
+            Jadwal.jam_mulai < jam_selesai,
+            Jadwal.jam_selesai > jam_mulai,
+        )
+        if item is not None:
+            query_bentrok = query_bentrok.filter(Jadwal.id_jadwal != item.id_jadwal)
+
+        bentrok = query_bentrok.first()
+        if bentrok:
+            errors.append(
+                f"Waktu bentrok dengan jadwal lain pada hari tersebut: "
+                f"{bentrok.jam_format} di {bentrok.lokasi}."
+            )
+
+    if errors:
+        return False, "; ".join(errors)
+
+    if item is None:
+        item = Jadwal(
+            id_dosen=id_dosen,
+            tanggal=tanggal,
+            jam_mulai=jam_mulai,
+            jam_selesai=jam_selesai,
+            lokasi=lokasi,
+            status_jadwal=status_jadwal,
+        )
+        db.session.add(item)
+        aksi = "tambah"
+        detail = f"Menambahkan slot jadwal {item.tanggal_format} ({item.jam_format}) di {lokasi}."
+    else:
+        item.tanggal = tanggal
+        item.jam_mulai = jam_mulai
+        item.jam_selesai = jam_selesai
+        item.lokasi = lokasi
+        item.status_jadwal = status_jadwal
+        aksi = "ubah"
+        detail = f"Memperbarui slot jadwal {item.tanggal_format} ({item.jam_format}) di {lokasi}."
+
+    catat_aktivitas(current_user, f"Jadwal: {aksi}", detail)
+    db.session.commit()
+    return True, f"Slot jadwal berhasil {'ditambahkan' if aksi == 'tambah' else 'diperbarui'}."
+
+
+@jadwal_bp.route("/<int:id_jadwal>/hapus", methods=["POST"])
+@dosen_required
+def hapus(id_jadwal):
+    validate_csrf_token()
+    item = db.get_or_404(Jadwal, id_jadwal)
+
+    if current_user.role != "admin" and item.id_dosen != current_user.id_user:
+        flash("Anda tidak memiliki izin menghapus jadwal ini.", "danger")
+        return redirect(url_for("jadwal.kelola"))
+
+    ada_pengajuan = (
+        db.session.query(PengajuanKonsultasi.id_pengajuan)
+        .filter_by(id_jadwal=item.id_jadwal)
+        .first()
+    )
+    if ada_pengajuan:
+        flash(
+            "Slot jadwal tidak dapat dihapus karena masih terkait pengajuan konsultasi.",
+            "danger",
+        )
+        return redirect(url_for("jadwal.kelola"))
+
+    tgl_info = item.tanggal_format
+    jam_info = item.jam_format
+    db.session.delete(item)
+    catat_aktivitas(
+        current_user,
+        "Jadwal: hapus",
+        f"Menghapus slot jadwal {tgl_info} ({jam_info}).",
+    )
+    db.session.commit()
+
+    flash(f"Slot jadwal ({tgl_info}, {jam_info}) berhasil dihapus.", "success")
+    return redirect(url_for("jadwal.kelola"))
+
+
+@jadwal_bp.route("/<int:id_jadwal>/toggle", methods=["POST"])
+@dosen_required
+def toggle_status(id_jadwal):
+    validate_csrf_token()
+    item = db.get_or_404(Jadwal, id_jadwal)
+
+    if current_user.role != "admin" and item.id_dosen != current_user.id_user:
+        flash("Anda tidak memiliki izin mengubah jadwal ini.", "danger")
+        return redirect(url_for("jadwal.kelola"))
+
+    if item.status_jadwal == "terisi":
+        flash("Slot yang sudah terisi tidak dapat diubah langsung.", "warning")
+        return redirect(url_for("jadwal.kelola"))
+
+    if item.status_jadwal == "tersedia":
+        item.status_jadwal = "nonaktif"
+        status_teks = "dinonaktifkan"
+    else:
+        item.status_jadwal = "tersedia"
+        status_teks = "diaktifkan kembali (tersedia)"
+
+    catat_aktivitas(
+        current_user,
+        "Jadwal: ubah status",
+        f"Mengubah status slot jadwal {item.tanggal_format} menjadi {item.status_jadwal}.",
+    )
+    db.session.commit()
+
+    flash(f"Status jadwal berhasil {status_teks}.", "success")
+    return redirect(url_for("jadwal.kelola"))
