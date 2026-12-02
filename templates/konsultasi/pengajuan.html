@@ -68,7 +68,20 @@
     }
     dosen.addEventListener('change', perbaruiJadwal);
     jadwal.addEventListener('change', () => { kirim.disabled = !jadwal.value; });
+    const params = new URLSearchParams(window.location.search);
+    const pJadwal = params.get('id_jadwal');
+    const pDosen = params.get('id_dosen');
+    if (pJadwal) {
+      const cocokOpsi = opsi.find(o => o.value === pJadwal);
+      if (cocokOpsi) dosen.value = cocokOpsi.dataset.dosen;
+    } else if (pDosen) {
+      dosen.value = pDosen;
+    }
     perbaruiJadwal();
+    if (pJadwal && Array.from(jadwal.options).some(o => o.value === pJadwal)) {
+      jadwal.value = pJadwal;
+      kirim.disabled = false;
+    }
   })();
 </script>
 {% endblock %}

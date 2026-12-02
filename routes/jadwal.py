@@ -35,6 +35,14 @@ def _page_dari_request():
         return 1
 
 
+def _jadwal_terpesan_ids():
+    rows = (
+        db.session.query(PengajuanKonsultasi.id_jadwal)
+        .filter(PengajuanKonsultasi.status_pengajuan.in_(("menunggu", "disetujui")))
+        .all()
+    )
+    return {row[0] for row in rows}
+
 @jadwal_bp.route("")
 @jadwal_bp.route("/")
 @login_required
@@ -90,6 +98,8 @@ def index():
         id_dosen=id_dosen,
         tanggal_str=tanggal_str,
         status=status,
+        today=date.today(),
+        jadwal_terpesan_ids=_jadwal_terpesan_ids(),
     )
 
 
@@ -136,6 +146,8 @@ def daftar_dosen():
         daftar_bidang=daftar_bidang,
         q=q,
         bidang=bidang,
+        today=date.today(),
+        jadwal_terpesan_ids=_jadwal_terpesan_ids(),
     )
 
 
@@ -164,6 +176,8 @@ def detail_dosen(id_user):
         dosen=dosen,
         jadwal_aktif=jadwal_aktif,
         riwayat_jadwal=riwayat_jadwal,
+        today=date.today(),
+        jadwal_terpesan_ids=_jadwal_terpesan_ids(),
     )
 
 
