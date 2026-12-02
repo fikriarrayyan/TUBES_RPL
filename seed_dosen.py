@@ -1,4 +1,4 @@
-from datetime import date, time, timedelta
+﻿from datetime import date, time
 from app import app
 from extensions import db
 from models import User, Dosen, Jadwal
@@ -9,8 +9,14 @@ DATA_DOSEN = [
     ("La Ode Muhammad Bakti, S.Kom., M.Kom.", "bakti.ilkom@uho.ac.id", "0011099003", "Sistem Informasi & Basis Data", "Ruang Konsultasi Ilkom"),
 ]
 
+SLOT_WAJIB = [
+    (date(2026, 12, 4), time(9, 0), time(11, 0)),
+    (date(2026, 12, 5), time(13, 30), time(15, 0)),
+]
+
 with app.app_context():
-    for i, (nama, email, nidn, bidang, lokasi) in enumerate(DATA_DOSEN):
+    lokasi_map = {}
+    for nama, email, nidn, bidang, lokasi in DATA_DOSEN:
         user = User.query.filter_by(email=email).first()
         if not user:
             user = User(nama=nama, email=email, role="dosen", status_akun="aktif")
@@ -24,25 +30,31 @@ with app.app_context():
             db.session.add(dosen)
             db.session.flush()
 
-        if Jadwal.query.filter_by(id_dosen=dosen.id_user).count() == 0:
-            db.session.add_all([
-                Jadwal(
-                    id_dosen=dosen.id_user,
-                    tanggal=date.today() + timedelta(days=i + 1),
-                    jam_mulai=time(9, 0),
-                    jam_selesai=time(10, 30),
-                    lokasi=lokasi,
-                    status_jadwal="tersedia",
-                ),
-                Jadwal(
-                    id_dosen=dosen.id_user,
-                    tanggal=date.today() + timedelta(days=i + 2),
-                    jam_mulai=time(13, 30),
-                    jam_selesai=time(15, 0),
-                    lokasi=lokasi,
-                    status_jadwal="tersedia",
-                ),
-            ])
+        lokasi_map[dosen.id_user] = lokasi
+
+    semua_dosen = Dosen.query.all()
+    ditambahkan = 0
+
+    for dosen in semua_dosen:
+        lokasi = lokasi_map.get(dosen.id_user, "Ruang Dosen Teknik Informatika")
+        for tgl, mulai, selesai in SLOT_WAJIB:
+            sudah_ada = Jadwal.query.filter_by(
+                id_dosen=dosen.id_user,
+                tanggal=tgl,
+                jam_mulai=mulai,
+            ).first()
+            if not sudah_ada:
+                db.session.add(
+                    Jadwal(
+                        id_dosen=dosen.id_user,
+                        tanggal=tgl,
+                        jam_mulai=mulai,
+                        jam_selesai=selesai,
+                        lokasi=lokasi,
+                        status_jadwal="tersedia",
+                    )
+                )
+                ditambahkan += 1
 
     db.session.commit()
-    print("OK 4: 3 Dosen aktif dan 6 Slot Jadwal tersimpan ke database!")
+    print(f"OK: {len(semua_dosen)} dosen aktif terverifikasi, {ditambahkan} slot jadwal baru (4-5 Des 2026) ditambahkan tanpa duplikat.")
