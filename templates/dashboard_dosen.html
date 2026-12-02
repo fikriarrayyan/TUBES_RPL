@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Dashboard Dosen - KonsulIn{% endblock %}
+{% block content %}
+  <h1>Halo, {{ current_user.nama }}</h1>
+  <p class="muted">Dashboard Dosen</p>
+  <div class="grid">
+    <div class="card"><h3>Permintaan Konsultasi</h3><p>Tinjau permintaan dari mahasiswa.</p></div>
+    <div class="card"><h3>Jadwal</h3><p>Kelola jadwal konsultasi kamu.</p></div>
+  </div>
+{% endblock %}

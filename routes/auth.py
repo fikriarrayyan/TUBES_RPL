@@ -35,4 +35,6 @@ def logout():
 @auth.route("/dashboard")
 @login_required
 def dashboard():
-    return render_template("auth/dashboard.html")
+    if current_user.role == "dosen":
+        return render_template("dashboard_dosen.html")
+    return render_template("dashboard_mahasiswa.html")
