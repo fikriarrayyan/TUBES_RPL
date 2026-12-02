@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard {{ current_user.role|capitalize }} — KonsulIn{% endblock %}
+
+{% block content %}
+<div class="container" style="padding-top: 40px; padding-bottom: 60px;">
+  <!-- Dashboard Header -->
+  <div class="card" style="margin-bottom: 32px; border-color: var(--gray-300);">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;">
+      <div>
+        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+          <h1 class="card-title" style="margin: 0;">Halo, {{ current_user.nama }}</h1>
+          <span class="role-badge role-{{ current_user.role }}">{{ current_user.role|capitalize }}</span>
+        </div>
+        <p class="muted" style="margin-bottom: 0;">
+          {{ current_user.email }}
+          {% if current_user.mahasiswa %}
+            · NIM: <strong>{{ current_user.mahasiswa.nim }}</strong> · Angkatan: <strong>{{ current_user.mahasiswa.angkatan }}</strong>
+          {% elif current_user.dosen %}
+            · NIDN: <strong>{{ current_user.dosen.nidn }}</strong> · Bidang: <strong>{{ current_user.dosen.bidang_keahlian or '-' }}</strong>
+          {% endif %}
+        </p>
+      </div>
+
+      <div style="display: flex; gap: 10px;">
+        <span class="status-pill status-approved">Akun Aktif</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Banner notifikasi belum dibaca -->
+  {% if unread_notifikasi_count > 0 %}
+    <div class="card" style="margin-bottom: 24px; padding: 14px 20px; border-color: var(--black); border-left: 4px solid var(--black); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span style="display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 999px; background: var(--black); color: var(--white); font-size: 0.8rem; font-weight: 700;">{{ unread_notifikasi_count }}</span>
+        <span style="font-size: 0.92rem; font-weight: 600; color: var(--black);">
+          Anda memiliki {{ unread_notifikasi_count }} notifikasi baru yang belum dibaca.
+        </span>
+      </div>
+      <a href="{{ url_for('notifikasi.index') }}" class="btn btn-sm btn-primary">Lihat Notifikasi →</a>
+    </div>
+  {% endif %}
+
+  <!-- Role-specific modules -->
+  {% if current_user.role == 'mahasiswa' %}
+    <div style="margin-bottom: 24px;">
+      <h2 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 6px;">Menu Konsultasi Mahasiswa</h2>
+      <p class="muted">Akses cepat pengajuan, jadwal dosen, daftar dosen, dan riwayat bimbingan Anda.</p>
+    </div>
+
+    <div class="grid-4" style="margin-bottom: 36px;">
+      <a href="{{ url_for('jadwal.index') }}" class="feature-card" style="text-decoration: none;">
+        <div class="feature-num">01</div>
+        <h3 class="feature-title">Jadwal Dosen</h3>
+        <p class="feature-desc">Cek ketersediaan slot hari, jam, dan lokasi konsultasi dosen pembimbing.</p>
+        <div style="margin-top: 16px;">
+          <span class="btn btn-sm btn-outline">Lihat Jadwal</span>
+        </div>
+      </a>
+
+      <a href="{{ url_for('jadwal.daftar_dosen') }}" class="feature-card" style="text-decoration: none;">
+        <div class="feature-num">02</div>
+        <h3 class="feature-title">Daftar Dosen</h3>
+        <p class="feature-desc">Lihat profil dosen, bidang keahlian, dan jadwal bimbingan yang tersedia.</p>
+        <div style="margin-top: 16px;">
+          <span class="btn btn-sm btn-outline">Lihat Dosen</span>
+        </div>
+      </a>
+
+      <a href="{{ url_for('konsultasi.status') }}" class="feature-card" style="text-decoration: none;">
+        <div class="feature-num">03</div>
+        <h3 class="feature-title">Status Pengajuan</h3>
+        <p class="feature-desc">Pantau pengajuan aktif: Menunggu, Disetujui, Ditolak, atau Alternatif.</p>
+        <div style="margin-top: 16px;">
+          <span class="btn btn-sm btn-outline">Pantau Status</span>
+        </div>
+      </a>
+
+      <a href="{{ url_for('riwayat.index') }}" class="feature-card" style="text-decoration: none;">
+        <div class="feature-num">04</div>
+        <h3 class="feature-title">Riwayat Bimbingan</h3>
+        <p class="feature-desc">Arsip dokumentasi dan catatan evaluasi hasil konsultasi akademik.</p>
+        <div style="margin-top: 16px;">
+          <span class="btn btn-sm btn-outline">Lihat Riwayat</span>
+        </div>
+      </a>
+    </div>
+
+  {% elif current_user.role == 'dosen' %}
+    <div style="margin-bottom: 24px;">
+      <h2 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 6px;">Menu Pembimbing Dosen</h2>
+      <p class="muted">Kelola ketersediaan waktu dan tinjau permohonan bimbingan mahasiswa.</p>
+    </div>
+
+    <div class="grid-4" style="margin-bottom: 36px;">
+      <a href="{{ url_for('jadwal.kelola') }}" class="feature-card" style="text-decoration: none;">
+        <div class="feature-num">01</div>
+        <h3 class="feature-title">Kelola Jadwal</h3>
+        <p class="feature-desc">Atur hari, jam, lokasi, dan status ketersediaan slot konsultasi Anda.</p>
+        <div style="margin-top: 16px;">
+          <span class="btn btn-sm btn-outline">Kelola Jadwal</span>
+        </div>
+      </a>
+
+      <a href="{{ url_for('konsultasi.pengajuan_dosen') }}" class="feature-card" style="text-decoration: none;">
+        <div class="feature-num">02</div>
+        <h3 class="feature-title">Pengajuan Masuk</h3>
+        <p class="feature-desc">Tinjau topik konsultasi yang diajukan oleh mahasiswa pembimbingan.</p>
+        <div style="margin-top: 16px;">
+          <span class="btn btn-sm btn-outline">Tinjau Pengajuan</span>
+        </div>
+      </a>
+
+      <a href="{{ url_for('jadwal.daftar_dosen') }}" class="feature-card" style="text-decoration: none;">
+        <div class="feature-num">03</div>
+        <h3 class="feature-title">Daftar Dosen</h3>
+        <p class="feature-desc">Direktori profil dan bidang keahlian dosen Ilmu Komputer FMIPA UHO.</p>
+        <div style="margin-top: 16px;">
+          <span class="btn btn-sm btn-outline">Lihat Direktori</span>
+        </div>
+      </a>
+
+      <a href="{{ url_for('riwayat.index') }}" class="feature-card" style="text-decoration: none;">
+        <div class="feature-num">04</div>
+        <h3 class="feature-title">Riwayat Bimbingan</h3>
+        <p class="feature-desc">Catatan hasil bimbingan mahasiswa dan arsip konsultasi selesai.</p>
+        <div style="margin-top: 16px;">
+          <span class="btn btn-sm btn-outline">Lihat Riwayat</span>
+        </div>
+      </a>
+    </div>
+
+  {% elif current_user.role == 'admin' %}
+    <div style="margin-bottom: 24px;">
+      <h2 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 6px;">Administrasi Sistem KonsulIn</h2>
+      <p class="muted">Kelola data master pengguna dan pantau aktivitas operasional sistem.</p>
+    </div>
+
+    <div class="grid-4" style="margin-bottom: 36px;">
+      <a href="{{ url_for('admin.mahasiswa') }}" class="feature-card" style="text-decoration: none;">
+        <div class="feature-num">01</div>
+        <h3 class="feature-title">Data Mahasiswa</h3>
+        <p class="feature-desc">Kelola direktori mahasiswa, NIM, angkatan, serta akun terkait.</p>
+        <div style="margin-top: 16px;">
+          <span class="btn btn-sm btn-outline">Buka Modul</span>
+        </div>
+      </a>
+
+      <a href="{{ url_for('admin.dosen') }}" class="feature-card" style="text-decoration: none;">
+        <div class="feature-num">02</div>
+        <h3 class="feature-title">Data Dosen</h3>
+        <p class="feature-desc">Kelola direktori dosen, NIDN, serta bidang keahlian tridharma.</p>
+        <div style="margin-top: 16px;">
+          <span class="btn btn-sm btn-outline">Buka Modul</span>
+        </div>
+      </a>
+
+      <a href="{{ url_for('admin.akun') }}" class="feature-card" style="text-decoration: none;">
+        <div class="feature-num">03</div>
+        <h3 class="feature-title">Akun Pengguna</h3>
+        <p class="feature-desc">Pantau akun pengguna serta kelola status aktif atau nonaktif.</p>
+        <div style="margin-top: 16px;">
+          <span class="btn btn-sm btn-outline">Buka Modul</span>
+        </div>
+      </a>
+
+      <a href="{{ url_for('admin.aktivitas') }}" class="feature-card" style="text-decoration: none;">
+        <div class="feature-num">04</div>
+        <h3 class="feature-title">Log Aktivitas</h3>
+        <p class="feature-desc">Pantau rekam jejak aktivitas pengguna dan proses konsultasi.</p>
+        <div style="margin-top: 16px;">
+          <span class="btn btn-sm btn-outline">Buka Modul</span>
+        </div>
+      </a>
+    </div>
+  {% endif %}
+
+  <!-- Info box status integrasi -->
+  <div class="card" style="background: var(--gray-50); border-style: dashed;">
+    <div style="display: flex; gap: 16px; align-items: center;">
+      <span style="font-size: 1.5rem;">✓</span>
+      <div>
+        <h4 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 4px;">KonsulIn — Sistem Konsultasi Akademik Terpusat</h4>
+        <p class="muted" style="margin-bottom: 0; font-size: 0.88rem;">
+          Gunakan menu navigasi di atas untuk mengakses jadwal dosen, daftar dosen, pengelolaan data master, dan pemantauan pengajuan.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

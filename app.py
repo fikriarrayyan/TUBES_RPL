@@ -1,9 +1,13 @@
 
-from flask import Flask
+from datetime import datetime
+
+from flask import Flask, render_template
+from flask_login import current_user
 from sqlalchemy import text
 
 from config import Config
 from extensions import db, login_manager
+from utils.security import generate_csrf_token
 
 # Registrasi blueprint konsultasi, notifikasi, dan riwayat
 from routes import register_blueprints
@@ -75,18 +79,37 @@ def load_user(user_id):
 
 
 # =====================================================
+# KONTEKS GLOBAL TEMPLATE
+# =====================================================
+
+@app.context_processor
+def inject_template_helpers():
+    unread_count = 0
+    if current_user.is_authenticated:
+        try:
+            unread_count = Notifikasi.query.filter_by(
+                id_user_penerima=current_user.id_user,
+                status_dibaca="belum_dibaca",
+            ).count()
+        except Exception:
+            unread_count = 0
+
+    return {
+        "current_year": datetime.now().year,
+        "today": datetime.now().date(),
+        "unread_notifikasi_count": unread_count,
+        "csrf_token": generate_csrf_token,
+        "has_endpoint": lambda endpoint: endpoint in app.view_functions,
+    }
+
+
+# =====================================================
 # HALAMAN UTAMA
 # =====================================================
 
 @app.route("/")
 def home():
-    return """
-    <h1>Selamat Datang di KonsulIn</h1>
-    <p>
-        Sistem Informasi Pengajuan dan
-        Penjadwalan Konsultasi Akademik.
-    </p>
-    """
+    return render_template("index.html")
 
 
 # =====================================================
