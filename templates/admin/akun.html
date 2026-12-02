@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% from "_pagination.html" import pager with context %}
+
+{% block title %}Kelola Akun Pengguna — KonsulIn{% endblock %}
+
+{% block content %}
+<div class="admin-page">
+  <div class="container">
+    {% include "admin/_admin_nav.html" %}
+
+    <div class="admin-head">
+      <div>
+        <h1 class="admin-title">Kelola Akun Pengguna</h1>
+        <p class="muted">Pantau seluruh akun pengguna dan kelola status aktif atau nonaktif.</p>
+      </div>
+    </div>
+
+    <form method="get" action="{{ url_for('admin.akun') }}" class="toolbar">
+      <div class="toolbar-filters">
+        <input type="search" name="q" value="{{ q }}" placeholder="Cari nama atau email pengguna…" class="toolbar-input">
+        <select name="role" class="toolbar-select">
+          <option value="">Semua Peran</option>
+          {% for nilai, teks in [('mahasiswa', 'Mahasiswa'), ('dosen', 'Dosen'), ('admin', 'Admin')] %}
+            <option value="{{ nilai }}" {% if role == nilai %}selected{% endif %}>{{ teks }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-outline btn-md">Cari</button>
+        <a href="{{ url_for('admin.akun') }}" class="btn btn-ghost btn-md">Reset</a>
+      </div>
+      <span class="table-count">{{ data.total }} akun</span>
+    </form>
+
+    <div class="table-card">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Pengguna</th>
+            <th>Peran</th>
+            <th>Status Akun</th>
+            <th>Terdaftar</th>
+            <th class="th-actions">Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in data.items %}
+            <tr>
+              <td>
+                <div class="cell-primary">{{ u.nama }}</div>
+                <div class="cell-sub cell-mono">{{ u.email }}</div>
+              </td>
+              <td><span class="role-badge role-{{ u.role }}">{{ role_label[u.role] }}</span></td>
+              <td>
+                {% if u.status_akun == 'aktif' %}
+                  <span class="pill-akun pill-aktif">● Aktif</span>
+                {% else %}
+                  <span class="pill-akun pill-nonaktif">● Nonaktif</span>
+                {% endif %}
+              </td>
+              <td class="cell-mono">{{ u.dibuat_pada.strftime('%d %b %Y, %H:%M') if u.dibuat_pada else '—' }}</td>
+              <td>
+                <div class="row-actions">
+                  {% if u.id_user == current_user.id_user %}
+                    <span class="muted-dim">Akun Anda</span>
+                  {% else %}
+                    <form method="post" action="{{ url_for('admin.akun_toggle_status', id_user=u.id_user) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      {% if u.status_akun == 'aktif' %}
+                        <button type="submit" class="btn btn-sm btn-danger">Nonaktifkan</button>
+                      {% else %}
+                        <button type="submit" class="btn btn-sm btn-success">Aktifkan</button>
+                      {% endif %}
+                    </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="5">
+                <div class="empty-state">
+                  <div class="empty-icon">◎</div>
+                  <p>Tidak ada akun yang cocok dengan pencarian.</p>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {{ pager(data, 'admin.akun', args={'q': q, 'role': role}) }}
+    </div>
+  </div>
+</div>
+{% endblock %}

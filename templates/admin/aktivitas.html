@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "_pagination.html" import pager with context %}
+
+{% block title %}Log Aktivitas Sistem — KonsulIn{% endblock %}
+
+{% block content %}
+<div class="admin-page">
+  <div class="container">
+    {% include "admin/_admin_nav.html" %}
+
+    <div class="admin-head">
+      <div>
+        <h1 class="admin-title">Pantau Aktivitas Sistem</h1>
+        <p class="muted">Rekam jejak aktivitas pengguna dan proses sistem untuk audit.</p>
+      </div>
+    </div>
+
+    <form method="get" action="{{ url_for('admin.aktivitas') }}" class="toolbar">
+      <div class="toolbar-filters">
+        <input type="search" name="q" value="{{ q }}" placeholder="Cari aktivitas atau detail…" class="toolbar-input">
+        <button type="submit" class="btn btn-outline btn-md">Terapkan</button>
+        <a href="{{ url_for('admin.aktivitas') }}" class="btn btn-ghost btn-md">Reset</a>
+      </div>
+      <span class="table-count">{{ data.total }} aktivitas</span>
+    </form>
+
+    <div class="table-card">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Waktu</th>
+            <th>Pengguna</th>
+            <th>Aktivitas</th>
+            <th>Detail</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in data.items %}
+            <tr>
+              <td class="cell-mono" style="white-space: nowrap;">{{ log.waktu_aktivitas.strftime('%d %b %Y %H:%M') if log.waktu_aktivitas else '—' }}</td>
+              <td>
+                {% if log.user %}
+                  <div class="cell-primary">{{ log.user.nama }}</div>
+                  <div class="cell-sub cell-mono">{{ log.user.email }}</div>
+                {% else %}
+                  <span class="muted-dim">Sistem</span>
+                {% endif %}
+              </td>
+              <td><span class="pill-tipe">{{ log.aktivitas }}</span></td>
+              <td class="cell-desc">{{ log.detail or '—' }}</td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="4">
+                <div class="empty-state">
+                  <div class="empty-icon">◎</div>
+                  <p>Belum ada aktivitas yang tercatat.</p>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {{ pager(data, 'admin.aktivitas', args={'q': q}) }}
+    </div>
+  </div>
+</div>
+{% endblock %}

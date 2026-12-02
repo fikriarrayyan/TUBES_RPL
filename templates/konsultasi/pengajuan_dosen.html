@@ -1,211 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Pengajuan Masuk - KonsulIn{% endblock %}
+{% block content %}
+<section class="container" style="max-width:1180px;margin:32px auto;padding:0 18px;">
+  <p class="eyebrow">RUANG DOSEN</p>
+  <h1 style="margin:0 0 8px;">Pengajuan Konsultasi Masuk</h1>
+  <p class="muted">Tinjau pengajuan mahasiswa, berikan keputusan, atau tawarkan jadwal alternatif.</p>
 
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pengajuan Konsultasi - KonsulIn</title>
-
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: Arial, sans-serif;
-            background: #f4f6fa;
-            margin: 0;
-            padding: 30px;
-            color: #263445;
-        }
-
-        .container {
-            max-width: 1100px;
-            margin: auto;
-        }
-
-        h1 {
-            margin-bottom: 8px;
-        }
-
-        .subtitle {
-            color: #718096;
-            margin-bottom: 25px;
-        }
-
-        .card {
-            background: white;
-            padding: 24px;
-            border-radius: 12px;
-            box-shadow: 0 2px 12px rgba(0,0,0,.05);
-            overflow-x: auto;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            min-width: 750px;
-        }
-
-        th, td {
-            padding: 14px;
-            text-align: left;
-            border-bottom: 1px solid #edf0f4;
-        }
-
-        th {
-            background: #f8fafc;
-        }
-
-        .status {
-            display: inline-block;
-            padding: 6px 10px;
-            border-radius: 20px;
-            font-size: 12px;
-        }
-
-        .menunggu {
-            background: #fff3cd;
-            color: #856404;
-        }
-
-        .disetujui {
-            background: #d1fae5;
-            color: #065f46;
-        }
-
-        .ditolak {
-            background: #fee2e2;
-            color: #991b1b;
-        }
-
-        .alternatif {
-            background: #dbeafe;
-            color: #1e40af;
-        }
-
-        .selesai {
-            background: #e5e7eb;
-            color: #374151;
-        }
-
-        .btn {
-            background: #dc3545;
-            color: white;
-            border: none;
-            padding: 9px 13px;
-            border-radius: 6px;
-            cursor: pointer;
-        }
-
-        .btn:hover {
-            background: #bb2d3b;
-        }
-
-        .empty {
-            text-align: center;
-            padding: 35px;
-            color: #718096;
-        }
-
-        .back {
-            display: inline-block;
-            margin-bottom: 20px;
-            color: #2563eb;
-            text-decoration: none;
-        }
-    </style>
-</head>
-
-<body>
-<div class="container">
-
-    <a href="/" class="back">← Kembali ke Beranda</a>
-
-    <h1>Daftar Pengajuan Konsultasi</h1>
-
-    <p class="subtitle">
-        Kelola pengajuan konsultasi akademik mahasiswa.
-    </p>
-
-    <div class="card">
-
-        {% if daftar_pengajuan %}
-
-        <table>
-            <thead>
-                <tr>
-                    <th>Mahasiswa</th>
-                    <th>Topik</th>
-                    <th>Tanggal Konsultasi</th>
-                    <th>Waktu</th>
-                    <th>Status</th>
-                    <th>Aksi</th>
-                </tr>
-            </thead>
-
-            <tbody>
-            {% for pengajuan, jadwal, mahasiswa in daftar_pengajuan %}
-                <tr>
-                    <td>{{ mahasiswa.nama }}</td>
-
-                    <td>{{ pengajuan.topik }}</td>
-
-                    <td>
-                        {{ jadwal.tanggal.strftime('%d-%m-%Y') }}
-                    </td>
-
-                    <td>
-                        {{ jadwal.jam_mulai }} -
-                        {{ jadwal.jam_selesai }}
-                    </td>
-
-                    <td>
-                        <span class="status {{ pengajuan.status_pengajuan }}">
-                            {{ pengajuan.status_pengajuan|capitalize }}
-                        </span>
-                    </td>
-
-                    <td>
-                        {% if pengajuan.status_pengajuan in ['menunggu', 'disetujui'] %}
-
-                        <form
-                            method="POST"
-                            action="{{ url_for(
-                                'konsultasi.tolak_pengajuan',
-                                id_pengajuan=pengajuan.id_pengajuan
-                            ) }}"
-                            onsubmit="return confirm('Yakin ingin menolak pengajuan ini?');"
-                        >
-                            <input
-                                type="hidden"
-                                name="csrf_token"
-                                value="{{ csrf_token }}"
-                            >
-
-                            <button type="submit" class="btn">
-                                Tolak
-                            </button>
-                        </form>
-
-                        {% else %}
-                            -
-                        {% endif %}
-                    </td>
-                </tr>
-            {% endfor %}
-            </tbody>
-        </table>
-
-        {% else %}
-
-        <div class="empty">
-            Belum terdapat pengajuan konsultasi.
+  {% if daftar_pengajuan %}
+    <div style="display:grid;gap:16px;margin-top:22px;">
+      {% for pengajuan, jadwal, mahasiswa in daftar_pengajuan %}
+      <article class="card" style="padding:20px;border:1px solid #ddd;">
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div>
+            <h2 style="margin:0 0 5px;">{{ pengajuan.topik }}</h2>
+            <p class="muted" style="margin:0;">Diajukan oleh {{ mahasiswa.nama }} · {{ pengajuan.tanggal_pengajuan.strftime('%d-%m-%Y %H:%M') }}</p>
+          </div>
+          {% set labels = {'menunggu':'Menunggu', 'disetujui':'Disetujui', 'ditolak':'Ditolak', 'alternatif':'Menunggu tanggapan jadwal alternatif', 'selesai':'Selesai'} %}
+          <span style="height:max-content;padding:6px 12px;border:1px solid #555;border-radius:20px;font-size:12px;">{{ labels.get(pengajuan.status_pengajuan, pengajuan.status_pengajuan|capitalize) }}</span>
         </div>
 
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:18px 0;">
+          <div><small class="muted">Tanggal jadwal awal</small><div>{{ jadwal.tanggal.strftime('%d-%m-%Y') }}</div></div>
+          <div><small class="muted">Waktu</small><div>{{ jadwal.jam_mulai.strftime('%H:%M') }} - {{ jadwal.jam_selesai.strftime('%H:%M') }} WITA</div></div>
+          <div><small class="muted">Lokasi</small><div>{{ jadwal.lokasi or '-' }}</div></div>
+        </div>
+        {% if pengajuan.keterangan %}
+          <div style="padding:12px;background:#f5f5f5;border-radius:6px;margin-bottom:14px;">
+            <strong>Keterangan mahasiswa</strong><p style="white-space:pre-wrap;margin:6px 0 0;">{{ pengajuan.keterangan }}</p>
+          </div>
+        {% endif %}
+        {% if pengajuan.catatan_dosen %}
+          <p><strong>Catatan dosen:</strong> {{ pengajuan.catatan_dosen }}</p>
+        {% endif %}
+        {% if pengajuan.jadwal_alternatif %}
+          <p><strong>Jadwal alternatif ditawarkan:</strong> {{ pengajuan.jadwal_alternatif.strftime('%d-%m-%Y %H:%M') }} WITA</p>
         {% endif %}
 
+        {% if pengajuan.status_pengajuan == 'menunggu' %}
+        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;border-top:1px solid #ddd;padding-top:16px;">
+          <form method="post" action="{{ url_for('konsultasi.setujui_pengajuan', id_pengajuan=pengajuan.id_pengajuan) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-primary" type="submit">Setujui</button>
+          </form>
+          <form method="post" action="{{ url_for('konsultasi.tolak_pengajuan', id_pengajuan=pengajuan.id_pengajuan) }}" onsubmit="return confirm('Yakin menolak pengajuan ini?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-outline" type="submit">Tolak</button>
+          </form>
+          <details style="flex:1;min-width:260px;">
+            <summary style="cursor:pointer;padding:10px 14px;border:1px solid #777;border-radius:6px;">Tawarkan jadwal alternatif</summary>
+            <form method="post" action="{{ url_for('konsultasi.alternatif_pengajuan', id_pengajuan=pengajuan.id_pengajuan) }}" style="display:grid;gap:10px;padding:14px 0;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <label>Waktu alternatif
+                <input type="datetime-local" name="jadwal_alternatif" required style="display:block;width:100%;padding:10px;border:1px solid #aaa;border-radius:6px;">
+              </label>
+              <label>Catatan untuk mahasiswa (opsional)
+                <textarea name="catatan_dosen" rows="2" style="display:block;width:100%;padding:10px;border:1px solid #aaa;border-radius:6px;"></textarea>
+              </label>
+              <button class="btn btn-primary" type="submit">Kirim alternatif</button>
+            </form>
+          </details>
+        </div>
+        {% elif pengajuan.status_pengajuan == 'disetujui' %}
+        <form method="post" action="{{ url_for('konsultasi.selesaikan_pengajuan', id_pengajuan=pengajuan.id_pengajuan) }}" style="border-top:1px solid #ddd;padding-top:16px;display:grid;gap:10px;max-width:600px;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label>Catatan hasil konsultasi (opsional)
+            <textarea name="catatan_dosen" rows="2" style="display:block;width:100%;padding:10px;border:1px solid #aaa;border-radius:6px;"></textarea>
+          </label>
+          <button class="btn btn-primary" type="submit">Tandai konsultasi selesai</button>
+        </form>
+        {% endif %}
+      </article>
+      {% endfor %}
     </div>
-</div>
-</body>
-</html>
+  {% else %}
+    <div class="card" style="margin-top:22px;padding:42px 20px;text-align:center;border:1px dashed #aaa;">
+      <h2 style="margin-top:0;">Belum ada pengajuan konsultasi</h2>
+      <p class="muted">Pengajuan baru dari mahasiswa akan muncul di halaman ini.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

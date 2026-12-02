@@ -29,7 +29,10 @@ from models import (
 
 from services.konsultasi_service import (
     ajukan_konsultasi,
-    tolak_pengajuan_konsultasi
+    tolak_pengajuan_konsultasi,
+    setujui_pengajuan_konsultasi,
+    tawarkan_jadwal_alternatif,
+    selesaikan_konsultasi
 )
 
 
@@ -127,12 +130,13 @@ def siapkan_csrf():
 @konsultasi_bp.route("/")
 @login_required
 def index():
-
-    validasi_mahasiswa()
-
-    return redirect(
-        url_for("konsultasi.status")
-    )
+    if current_user.role == "mahasiswa":
+        validasi_mahasiswa()
+        return redirect(url_for("konsultasi.status"))
+    if current_user.role == "dosen":
+        validasi_dosen()
+        return redirect(url_for("konsultasi.pengajuan_dosen"))
+    abort(403)
 
 
 # =====================================================
@@ -389,3 +393,60 @@ def tolak_pengajuan(id_pengajuan):
     return redirect(
         url_for("konsultasi.pengajuan_dosen")
     )
+
+
+# =====================================================
+# PERSETUJUAN PENGAJUAN OLEH DOSEN
+# =====================================================
+@konsultasi_bp.route("/pengajuan/<int:id_pengajuan>/setujui", methods=["POST"])
+@login_required
+def setujui_pengajuan(id_pengajuan):
+    dosen = validasi_dosen()
+    validasi_csrf()
+    hasil = setujui_pengajuan_konsultasi(id_pengajuan, dosen.id_user)
+    flash(hasil["pesan"], "success" if hasil["berhasil"] else "error")
+    return redirect(url_for("konsultasi.pengajuan_dosen"))
+
+
+# =====================================================
+# PENAWARAN JADWAL ALTERNATIF OLEH DOSEN
+# =====================================================
+@konsultasi_bp.route("/pengajuan/<int:id_pengajuan>/alternatif", methods=["POST"])
+@login_required
+def alternatif_pengajuan(id_pengajuan):
+    dosen = validasi_dosen()
+    validasi_csrf()
+    nilai_waktu = request.form.get("jadwal_alternatif", "").strip()
+    catatan = request.form.get("catatan_dosen", "").strip()
+    try:
+        waktu = datetime.strptime(nilai_waktu, "%Y-%m-%dT%H:%M")
+    except ValueError:
+        flash("Tanggal dan waktu alternatif wajib diisi dengan benar.", "error")
+        return redirect(url_for("konsultasi.pengajuan_dosen"))
+
+    hasil = tawarkan_jadwal_alternatif(
+        id_pengajuan=id_pengajuan,
+        id_dosen=dosen.id_user,
+        jadwal_alternatif=waktu,
+        catatan=catatan,
+    )
+    flash(hasil["pesan"], "success" if hasil["berhasil"] else "error")
+    return redirect(url_for("konsultasi.pengajuan_dosen"))
+
+
+# =====================================================
+# PENYELESAIAN KONSULTASI OLEH DOSEN
+# =====================================================
+@konsultasi_bp.route("/pengajuan/<int:id_pengajuan>/selesai", methods=["POST"])
+@login_required
+def selesaikan_pengajuan(id_pengajuan):
+    dosen = validasi_dosen()
+    validasi_csrf()
+    catatan = request.form.get("catatan_dosen", "").strip()
+    hasil = selesaikan_konsultasi(
+        id_pengajuan=id_pengajuan,
+        id_dosen=dosen.id_user,
+        catatan=catatan,
+    )
+    flash(hasil["pesan"], "success" if hasil["berhasil"] else "error")
+    return redirect(url_for("konsultasi.pengajuan_dosen"))

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Notifikasi - KonsulIn{% endblock %}
+{% block content %}
+<section class="container" style="max-width:980px;margin:32px auto;padding:0 18px;">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;">
+    <div>
+      <p class="eyebrow">PUSAT INFORMASI</p>
+      <h1 style="margin:0 0 8px;">Notifikasi</h1>
+      <p class="muted">Informasi terbaru terkait aktivitas konsultasi akademik Anda.</p>
+    </div>
+    {% if daftar_notifikasi %}
+    <form method="post" action="{{ url_for('notifikasi.baca_semua') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn-outline" type="submit">Tandai semua dibaca</button>
+    </form>
+    {% endif %}
+  </div>
+
+  {% if daftar_notifikasi %}
+    <div style="display:grid;gap:12px;margin-top:22px;">
+      {% for item in daftar_notifikasi %}
+      <article class="card" style="padding:18px;border:1px solid var(--border, #ddd);border-left:4px solid {{ '#111' if item.status_dibaca == 'belum_dibaca' else '#bbb' }};">
+        <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;">
+          <div style="flex:1;min-width:220px;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+              <strong>{{ 'Belum dibaca' if item.status_dibaca == 'belum_dibaca' else 'Sudah dibaca' }}</strong>
+              {% if item.status_dibaca == 'belum_dibaca' %}
+                <span style="width:8px;height:8px;border-radius:50%;background:#111;display:inline-block;" aria-label="Belum dibaca"></span>
+              {% endif %}
+            </div>
+            <p style="margin:0 0 8px;line-height:1.6;">{{ item.pesan }}</p>
+            <small class="muted">{{ item.waktu_kirim.strftime('%d %B %Y, %H:%M') }} WITA</small>
+          </div>
+          <form method="post" action="{{ url_for('notifikasi.buka', id_notifikasi=item.id_notifikasi) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="btn btn-primary">{{ 'Lihat konsultasi' if item.id_pengajuan else 'Buka notifikasi' }}</button>
+          </form>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card" style="margin-top:22px;padding:42px 20px;text-align:center;border:1px dashed #aaa;">
+      <h2 style="margin-top:0;">Belum ada notifikasi</h2>
+      <p class="muted">Notifikasi pengajuan dan perubahan konsultasi akan muncul di halaman ini.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
