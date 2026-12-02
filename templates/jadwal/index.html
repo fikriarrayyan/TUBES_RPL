@@ -112,8 +112,8 @@
           </a>
 
           {% if j.status_jadwal == 'tersedia' %}
-            {% if current_user.role == 'mahasiswa' and j.tanggal >= today and has_endpoint('konsultasi.pengajuan') %}
-              <a href="{{ url_for('konsultasi.pengajuan') }}" class="btn btn-sm btn-primary">
+            {% if current_user.role == 'mahasiswa' and j.tanggal >= today and j.id_jadwal not in jadwal_terpesan_ids and has_endpoint('konsultasi.pengajuan') %}
+              <a href="{{ url_for('konsultasi.pengajuan', id_jadwal=j.id_jadwal, id_dosen=j.id_dosen) }}" class="btn btn-sm btn-primary">
                 Ajukan Bimbingan
               </a>
             {% elif current_user.role == 'dosen' and j.id_dosen == current_user.id_user %}

@@ -70,8 +70,8 @@
           </div>
 
           <div style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--gray-100);">
-            {% if current_user.role == 'mahasiswa' and j.tanggal >= today and has_endpoint('konsultasi.pengajuan') %}
-              <a href="{{ url_for('konsultasi.pengajuan') }}" class="btn btn-primary btn-block btn-sm">
+            {% if current_user.role == 'mahasiswa' and j.tanggal >= today and j.id_jadwal not in jadwal_terpesan_ids and has_endpoint('konsultasi.pengajuan') %}
+              <a href="{{ url_for('konsultasi.pengajuan', id_jadwal=j.id_jadwal, id_dosen=j.id_dosen) }}" class="btn btn-primary btn-block btn-sm">
                 Ajukan Konsultasi
               </a>
             {% elif current_user.role == 'mahasiswa' %}
