@@ -1,4 +1,4 @@
-﻿from datetime import datetime
+from datetime import datetime
 from zoneinfo import ZoneInfo
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from extensions import db
@@ -301,3 +301,160 @@ def tolak_pengajuan_konsultasi(
 # =====================================================
 # HALAMAN DAFTAR PENGAJUAN UNTUK DOSEN
 # =====================================================
+
+
+# =====================================================
+# PERSETUJUAN PENGAJUAN OLEH DOSEN
+# =====================================================
+def setujui_pengajuan_konsultasi(id_pengajuan, id_dosen):
+    try:
+        pengajuan = (
+            PengajuanKonsultasi.query
+            .join(Jadwal, PengajuanKonsultasi.id_jadwal == Jadwal.id_jadwal)
+            .filter(PengajuanKonsultasi.id_pengajuan == id_pengajuan)
+            .with_for_update()
+            .first()
+        )
+        if not pengajuan:
+            raise ValueError("Pengajuan konsultasi tidak ditemukan.")
+        jadwal = db.session.get(Jadwal, pengajuan.id_jadwal)
+        akun_dosen = db.session.get(User, id_dosen)
+        if not jadwal or jadwal.id_dosen != id_dosen:
+            raise ValueError("Anda tidak memiliki hak untuk menyetujui pengajuan ini.")
+        if not akun_dosen or akun_dosen.role != "dosen" or akun_dosen.status_akun != "aktif":
+            raise ValueError("Akun dosen tidak valid atau tidak aktif.")
+        if pengajuan.status_pengajuan != "menunggu":
+            raise ValueError("Hanya pengajuan berstatus menunggu yang dapat disetujui.")
+
+        pengajuan.status_pengajuan = "disetujui"
+        db.session.add(Notifikasi(
+            id_user_penerima=pengajuan.id_mahasiswa,
+            id_pengajuan=pengajuan.id_pengajuan,
+            pesan=f"Pengajuan konsultasi Anda untuk topik '{pengajuan.topik}' telah disetujui.",
+            status_dibaca="belum_dibaca",
+        ))
+        db.session.add(AktivitasSistem(
+            id_user=id_dosen,
+            aktivitas="Menyetujui pengajuan konsultasi",
+            detail=f"ID pengajuan: {id_pengajuan}",
+        ))
+        db.session.commit()
+        return {"berhasil": True, "pesan": "Pengajuan konsultasi berhasil disetujui."}
+    except ValueError as error:
+        db.session.rollback()
+        return {"berhasil": False, "pesan": str(error)}
+    except SQLAlchemyError:
+        db.session.rollback()
+        return {"berhasil": False, "pesan": "Terjadi kesalahan pada database saat menyetujui pengajuan."}
+
+
+# =====================================================
+# PENAWARAN JADWAL ALTERNATIF OLEH DOSEN
+# =====================================================
+def tawarkan_jadwal_alternatif(id_pengajuan, id_dosen, jadwal_alternatif, catatan=None):
+    try:
+        pengajuan = PengajuanKonsultasi.query.filter_by(
+            id_pengajuan=id_pengajuan
+        ).with_for_update().first()
+        if not pengajuan:
+            raise ValueError("Pengajuan konsultasi tidak ditemukan.")
+
+        jadwal = db.session.get(Jadwal, pengajuan.id_jadwal)
+        akun_dosen = db.session.get(User, id_dosen)
+        if not jadwal or jadwal.id_dosen != id_dosen:
+            raise ValueError("Anda tidak memiliki hak untuk mengubah pengajuan ini.")
+        if not akun_dosen or akun_dosen.role != "dosen" or akun_dosen.status_akun != "aktif":
+            raise ValueError("Akun dosen tidak valid atau tidak aktif.")
+        if pengajuan.status_pengajuan != "menunggu":
+            raise ValueError("Jadwal alternatif hanya dapat diberikan pada pengajuan yang masih menunggu.")
+        if not isinstance(jadwal_alternatif, datetime):
+            raise ValueError("Tanggal dan waktu alternatif tidak valid.")
+        zona_wita = ZoneInfo("Asia/Makassar")
+        if jadwal_alternatif <= datetime.now(zona_wita).replace(tzinfo=None):
+            raise ValueError("Jadwal alternatif harus berada pada waktu mendatang.")
+
+        pengajuan.status_pengajuan = "alternatif"
+        pengajuan.jadwal_alternatif = jadwal_alternatif
+        pengajuan.catatan_dosen = (catatan or "").strip() or None
+        # Slot awal dilepas karena dosen menawarkan waktu pengganti.
+        if jadwal.status_jadwal == "terisi":
+            jadwal.status_jadwal = "tersedia"
+
+        db.session.add(Notifikasi(
+            id_user_penerima=pengajuan.id_mahasiswa,
+            id_pengajuan=pengajuan.id_pengajuan,
+            pesan=f"Dosen menawarkan jadwal alternatif untuk konsultasi '{pengajuan.topik}'. Silakan periksa status pengajuan.",
+            status_dibaca="belum_dibaca",
+        ))
+        db.session.add(AktivitasSistem(
+            id_user=id_dosen,
+            aktivitas="Menawarkan jadwal alternatif konsultasi",
+            detail=f"ID pengajuan: {id_pengajuan}; alternatif: {jadwal_alternatif}",
+        ))
+        db.session.commit()
+        return {"berhasil": True, "pesan": "Jadwal alternatif berhasil dikirim kepada mahasiswa."}
+    except ValueError as error:
+        db.session.rollback()
+        return {"berhasil": False, "pesan": str(error)}
+    except SQLAlchemyError:
+        db.session.rollback()
+        return {"berhasil": False, "pesan": "Terjadi kesalahan pada database saat menyimpan jadwal alternatif."}
+
+
+# =====================================================
+# PENYELESAIAN KONSULTASI DAN PENCATATAN RIWAYAT
+# =====================================================
+def selesaikan_konsultasi(id_pengajuan, id_dosen, catatan=None):
+    from models import RiwayatKonsultasi
+    try:
+        pengajuan = PengajuanKonsultasi.query.filter_by(
+            id_pengajuan=id_pengajuan
+        ).with_for_update().first()
+        if not pengajuan:
+            raise ValueError("Pengajuan konsultasi tidak ditemukan.")
+        jadwal = db.session.get(Jadwal, pengajuan.id_jadwal)
+        if not jadwal or jadwal.id_dosen != id_dosen:
+            raise ValueError("Anda tidak memiliki hak untuk menyelesaikan konsultasi ini.")
+        if pengajuan.status_pengajuan != "disetujui":
+            raise ValueError("Hanya konsultasi yang telah disetujui yang dapat diselesaikan.")
+
+        waktu_mulai = datetime.combine(jadwal.tanggal, jadwal.jam_mulai)
+        zona_wita = ZoneInfo("Asia/Makassar")
+        if waktu_mulai > datetime.now(zona_wita).replace(tzinfo=None):
+            raise ValueError("Konsultasi belum dapat diselesaikan karena jadwalnya belum berlangsung.")
+
+        pengajuan.status_pengajuan = "selesai"
+        catatan_final = (catatan or "").strip() or pengajuan.catatan_dosen
+        pengajuan.catatan_dosen = catatan_final
+        riwayat = RiwayatKonsultasi.query.filter_by(id_pengajuan=id_pengajuan).first()
+        if not riwayat:
+            db.session.add(RiwayatKonsultasi(
+                id_pengajuan=id_pengajuan,
+                tanggal_konsultasi=waktu_mulai,
+                topik=pengajuan.topik,
+                catatan=catatan_final,
+            ))
+        else:
+            riwayat.tanggal_konsultasi = waktu_mulai
+            riwayat.topik = pengajuan.topik
+            riwayat.catatan = catatan_final
+
+        db.session.add(Notifikasi(
+            id_user_penerima=pengajuan.id_mahasiswa,
+            id_pengajuan=pengajuan.id_pengajuan,
+            pesan=f"Konsultasi dengan topik '{pengajuan.topik}' telah ditandai selesai.",
+            status_dibaca="belum_dibaca",
+        ))
+        db.session.add(AktivitasSistem(
+            id_user=id_dosen,
+            aktivitas="Menyelesaikan konsultasi",
+            detail=f"ID pengajuan: {id_pengajuan}",
+        ))
+        db.session.commit()
+        return {"berhasil": True, "pesan": "Konsultasi selesai dan berhasil dicatat dalam riwayat."}
+    except ValueError as error:
+        db.session.rollback()
+        return {"berhasil": False, "pesan": str(error)}
+    except SQLAlchemyError:
+        db.session.rollback()
+        return {"berhasil": False, "pesan": "Terjadi kesalahan pada database saat menyelesaikan konsultasi."}
