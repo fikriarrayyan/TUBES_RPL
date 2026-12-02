@@ -12,6 +12,23 @@
 </head>
 <body>
   <header class="navbar">
+    <div class="brand">KonsulIn</div>
+    <nav>
+      <a href="{{ url_for('auth.dashboard') }}">Dashboard</a>
+      {% if current_user.role == 'dosen' %}
+        <a href="#">Permintaan Konsultasi</a>
+        <a href="#">Jadwal</a>
+        <a href="{{ url_for('riwayat.index') }}">Riwayat</a>
+      {% else %}
+        <a href="#">Ajukan Konsultasi</a>
+        <a href="{{ url_for('riwayat.index') }}">Riwayat</a>
+      {% endif %}
+      <a href="{{ url_for('notifikasi.index') }}">Notifikasi</a>
+    </nav>
+    <div class="user">
+      <a href="{{ url_for('account.akun') }}" class="user-name">{{ current_user.nama }}</a>
+      <span class="badge">{{ current_user.role }}</span>
+      <a class="btn" href="{{ url_for('auth.logout') }}">Keluar</a>
     <div class="container nav-inner">
       <a class="brand" href="{{ url_for('home') }}">
         <span class="brand-icon">K</span>

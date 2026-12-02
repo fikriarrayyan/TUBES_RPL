@@ -1,0 +1,13 @@
+{% extends "base.html" %} {% block content %}
+{{ title }}
+{% with msgs = get_flashed_messages(with_categories=true) %} {% for c, m in msgs %}
+{{ m }}
+{% endfor %} {% endwith %}
+{% for f in fields %} {{ f.label }} 
+{{ f.value or '' }}
+ {% endfor %} {{ submit }}
+{% for text, href in links %}
+{{ text }}
+
+{% endfor %}
+{% endblock %}
