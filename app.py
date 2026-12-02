@@ -8,6 +8,7 @@ from extensions import db, login_manager
 # Registrasi blueprint konsultasi, notifikasi, dan riwayat
 from routes import register_blueprints
 
+
 # Import model agar terdaftar pada metadata SQLAlchemy
 from models import (
     User,
@@ -23,7 +24,9 @@ from models import (
 
 # Blueprint autentikasi dari Marwa
 from routes.auth import auth
-
+from flask import redirect, url_for
+from flask_login import current_user
+from routes.account import account
 
 # =====================================================
 # INISIALISASI APLIKASI
@@ -42,6 +45,7 @@ login_manager.init_app(app)
 
 # Halaman login untuk pengguna yang belum masuk
 login_manager.login_view = "auth.login"
+login_manager.login_message = "Silakan login terlebih dahulu."
 
 
 # =====================================================
@@ -50,9 +54,16 @@ login_manager.login_view = "auth.login"
 
 # Autentikasi
 app.register_blueprint(auth)
+app.register_blueprint(account)
 
 # Konsultasi, notifikasi, dan riwayat
 register_blueprints(app)
+@app.after_request
+def no_cache(r):
+    r.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    r.headers["Pragma"] = "no-cache"
+    r.headers["Expires"] = "0"
+    return r
 
 
 # =====================================================
@@ -79,14 +90,10 @@ def load_user(user_id):
 # =====================================================
 
 @app.route("/")
-def home():
-    return """
-    <h1>Selamat Datang di KonsulIn</h1>
-    <p>
-        Sistem Informasi Pengajuan dan
-        Penjadwalan Konsultasi Akademik.
-    </p>
-    """
+def index():
+    if current_user.is_authenticated:
+        return redirect(url_for("auth.dashboard"))
+    return redirect(url_for("auth.login"))
 
 
 # =====================================================

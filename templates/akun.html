@@ -1,0 +1,13 @@
+{% extends "base.html" %} {% block content %}
+Akun Saya
+{% with msgs = get_flashed_messages(with_categories=true) %} {% for c, m in msgs %}
+{{ m }}
+{% endfor %} {% endwith %}
+Nama Lengkap	{{ current_user.nama_lengkap }}
+{{ id_label }}	{{ id_value }}
+Email	{{ current_user.email }}
+Program Studi	{{ p.prodi if p and p.prodi else '-' }}
+Role	{{ current_user.role|capitalize }}
+Edit Profil Ubah Kata Sandi Logout
+
+{% endblock %}
