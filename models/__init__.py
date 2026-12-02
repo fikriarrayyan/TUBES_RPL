@@ -1,5 +1,6 @@
 from flask_login import UserMixin
 from datetime import datetime
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from extensions import db
 from sqlalchemy.dialects.mysql import BIGINT, YEAR
@@ -49,6 +50,41 @@ class User(db.Model, UserMixin):
         onupdate=db.func.current_timestamp()
     )
 
+    mahasiswa = db.relationship(
+        "Mahasiswa",
+        back_populates="user",
+        uselist=False,
+        passive_deletes=True
+    )
+    dosen = db.relationship(
+        "Dosen",
+        back_populates="user",
+        uselist=False,
+        passive_deletes=True
+    )
+    admin = db.relationship(
+        "Admin",
+        back_populates="user",
+        uselist=False,
+        passive_deletes=True
+    )
+    aktivitas = db.relationship(
+        "AktivitasSistem",
+        back_populates="user",
+        lazy="dynamic",
+        passive_deletes=True
+    )
+
+    def set_password(self, password):
+        self.password_hash = generate_password_hash(password)
+
+    def check_password(self, password):
+        return check_password_hash(self.password_hash, password)
+
+    @property
+    def is_active(self):
+        return self.status_akun == "aktif"
+
 
 
 # =====================================================
@@ -79,6 +115,8 @@ class Mahasiswa(db.Model):
         nullable=False
     )
 
+    user = db.relationship("User", back_populates="mahasiswa")
+
 # =====================================================
 # 3. TABEL DOSEN
 # =====================================================
@@ -107,6 +145,14 @@ class Dosen(db.Model):
         nullable=True
     )
 
+    user = db.relationship("User", back_populates="dosen")
+    daftar_jadwal = db.relationship(
+        "Jadwal",
+        back_populates="dosen",
+        order_by="Jadwal.tanggal.desc(), Jadwal.jam_mulai.asc()",
+        passive_deletes=True
+    )
+
 
 # =====================================================
 # 4. TABEL ADMIN
@@ -124,6 +170,8 @@ class Admin(db.Model):
         ),
         primary_key=True
     )
+
+    user = db.relationship("User", back_populates="admin")
 
 
 # =====================================================
@@ -186,6 +234,28 @@ class Jadwal(db.Model):
             name="chk_jam_jadwal"
         ),
     )
+
+    dosen = db.relationship("Dosen", back_populates="daftar_jadwal")
+
+    @property
+    def jam_format(self):
+        """Format jam ringkas, contoh: 09:00 – 10:30."""
+        mulai = self.jam_mulai.strftime("%H:%M") if hasattr(self.jam_mulai, "strftime") else str(self.jam_mulai)[:5]
+        selesai = self.jam_selesai.strftime("%H:%M") if hasattr(self.jam_selesai, "strftime") else str(self.jam_selesai)[:5]
+        return f"{mulai} – {selesai}"
+
+    @property
+    def tanggal_format(self):
+        """Format tanggal bahasa Indonesia."""
+        if not self.tanggal:
+            return ""
+        bulan_nama = [
+            "", "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+            "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+        ]
+        hari_nama = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
+        hari = hari_nama[self.tanggal.weekday()]
+        return f"{hari}, {self.tanggal.day} {bulan_nama[self.tanggal.month]} {self.tanggal.year}"
 
 
 
@@ -423,3 +493,5 @@ class AktivitasSistem(db.Model):
         nullable=False,
         server_default=db.func.current_timestamp()
     )
+
+    user = db.relationship("User", back_populates="aktivitas")
