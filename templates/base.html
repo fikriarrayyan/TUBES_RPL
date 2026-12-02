@@ -14,13 +14,15 @@
       {% if current_user.role == 'dosen' %}
         <a href="#">Permintaan Konsultasi</a>
         <a href="#">Jadwal</a>
+        <a href="{{ url_for('riwayat.index') }}">Riwayat</a>
       {% else %}
         <a href="#">Ajukan Konsultasi</a>
-        <a href="#">Riwayat</a>
+        <a href="{{ url_for('riwayat.index') }}">Riwayat</a>
       {% endif %}
+      <a href="{{ url_for('notifikasi.index') }}">Notifikasi</a>
     </nav>
     <div class="user">
-      <span class="user-name">{{ current_user.nama }}</span>
+      <a href="{{ url_for('account.akun') }}" class="user-name">{{ current_user.nama }}</a>
       <span class="badge">{{ current_user.role }}</span>
       <a class="btn" href="{{ url_for('auth.logout') }}">Keluar</a>
     </div>

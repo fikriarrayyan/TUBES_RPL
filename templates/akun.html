@@ -2,11 +2,12 @@
 Akun Saya
 {% with msgs = get_flashed_messages(with_categories=true) %} {% for c, m in msgs %}
 {{ m }}
-{% endfor %} {% endwith %}
-Nama Lengkap	{{ current_user.nama_lengkap }}
+{% endfor %} {% endwith %} {% if current_user.role == 'dosen' %} {% else %} {% endif %}
+Nama Lengkap	{{ current_user.nama }}
 {{ id_label }}	{{ id_value }}
 Email	{{ current_user.email }}
-Program Studi	{{ p.prodi if p and p.prodi else '-' }}
+Bidang Keahlian	{{ p.bidang_keahlian if p and p.bidang_keahlian else '-' }}
+Angkatan	{{ p.angkatan if p and p.angkatan else '-' }}
 Role	{{ current_user.role|capitalize }}
 Edit Profil Ubah Kata Sandi Logout
 

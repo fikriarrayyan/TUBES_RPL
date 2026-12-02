@@ -31,9 +31,12 @@ def daftar_mahasiswa():
     if request.method == "POST":
         f = request.form
         nim, email, nama = f["nim"].strip(), f["email"].strip().lower(), f["nama"].strip()
+        angkatan = f.get("angkatan", "").strip()
         err = None
-        if not (nim and email and nama and f["password"]):
+        if not (nim and email and nama and angkatan and f["password"]):
             err = "Semua kolom wajib diisi."
+        elif not (angkatan.isdigit() and 2000 <= int(angkatan) <= 2100):
+            err = "Angkatan harus berupa tahun, misalnya 2025."
         elif len(f["password"]) < 8:
             err = "Kata sandi minimal 8 karakter."
         elif f["password"] != f["konfirmasi"]:
@@ -45,11 +48,11 @@ def daftar_mahasiswa():
         if err:
             flash(err, "error")
         else:
-            u = User(email=email, nama_lengkap=nama, role="mahasiswa",
+            u = User(email=email, nama=nama, role="mahasiswa",
                      password_hash=generate_password_hash(f["password"]))
             db.session.add(u)
             db.session.flush()
-            db.session.add(Mahasiswa(user_id=u.id, nim=nim, prodi=f.get("prodi", "")))
+            db.session.add(Mahasiswa(id_user=u.id_user, nim=nim, angkatan=int(angkatan)))
             db.session.commit()
             flash("Registrasi berhasil. Silakan login.", "success")
             return redirect(url_for("auth.login"))
@@ -58,7 +61,7 @@ def daftar_mahasiswa():
         dict(name="nim", label="NIM", value=v.get("nim", "")),
         dict(name="nama", label="Nama Lengkap", value=v.get("nama", "")),
         dict(name="email", label="Email", type="email", value=v.get("email", "")),
-        dict(name="prodi", label="Program Studi", value=v.get("prodi", "")),
+        dict(name="angkatan", label="Angkatan (tahun, contoh 2025)", value=v.get("angkatan", "")),
         dict(name="password", label="Kata Sandi", type="password"),
         dict(name="konfirmasi", label="Konfirmasi Kata Sandi", type="password"),
     ], "Daftar", [("Sudah punya akun? Login", url_for("auth.login"))])
@@ -83,11 +86,12 @@ def daftar_dosen():
         if err:
             flash(err, "error")
         else:
-            u = User(email=email, nama_lengkap=nama, role="dosen",
+            u = User(email=email, nama=nama, role="dosen",
                      password_hash=generate_password_hash(f["password"]))
             db.session.add(u)
             db.session.flush()
-            db.session.add(Dosen(user_id=u.id, nidn=nidn, prodi=f.get("prodi", "")))
+            db.session.add(Dosen(id_user=u.id_user, nidn=nidn,
+                             bidang_keahlian=f.get("bidang_keahlian", "").strip() or None))
             db.session.commit()
             flash("Registrasi dosen berhasil. Silakan login.", "success")
             return redirect(url_for("auth.login"))
@@ -96,7 +100,8 @@ def daftar_dosen():
         dict(name="nidn", label="NIDN", value=v.get("nidn", "")),
         dict(name="nama", label="Nama Lengkap", value=v.get("nama", "")),
         dict(name="email", label="Email", type="email", value=v.get("email", "")),
-        dict(name="prodi", label="Program Studi", value=v.get("prodi", "")),
+        dict(name="bidang_keahlian", label="Bidang Keahlian (opsional)",
+             value=v.get("bidang_keahlian", ""), optional=True),
         dict(name="password", label="Kata Sandi", type="password"),
         dict(name="konfirmasi", label="Konfirmasi Kata Sandi", type="password"),
     ], "Daftar", [("Sudah punya akun? Login", url_for("auth.login"))])
@@ -109,7 +114,7 @@ def lupa_sandi():
         email = request.form["email"].strip().lower()
         u = User.query.filter_by(email=email).first()
         if u:
-            token = _serializer().dumps(u.id)
+            token = _serializer().dumps(u.id_user)
             link = url_for("account.reset_sandi", token=token, _external=True)
             # Tanpa SMTP: link ditampilkan di layar + terminal (khusus demo lokal)
             print("LINK RESET:", link)
@@ -148,8 +153,8 @@ def reset_sandi(token):
 # ---------- AKUN SAYA ----------
 def _profil():
     if current_user.role == "mahasiswa":
-        return Mahasiswa.query.filter_by(user_id=current_user.id).first(), "NIM", "nim"
-    return Dosen.query.filter_by(user_id=current_user.id).first(), "NIDN", "nidn"
+        return Mahasiswa.query.filter_by(id_user=current_user.id_user).first(), "NIM", "nim"
+    return Dosen.query.filter_by(id_user=current_user.id_user).first(), "NIDN", "nidn"
 
 
 @account.route("/akun")
@@ -166,24 +171,31 @@ def edit_profil():
     p, label, attr = _profil()
     if request.method == "POST":
         nama, email = request.form["nama"].strip(), request.form["email"].strip().lower()
-        dup = User.query.filter(User.email == email, User.id != current_user.id).first()
+        dup = User.query.filter(User.email == email, User.id_user != current_user.id_user).first()
         if not nama or not email:
             flash("Nama dan email wajib diisi.", "error")
         elif dup:
             flash("Email sudah dipakai akun lain.", "error")
         else:
-            current_user.nama_lengkap, current_user.email = nama, email
-            if p:
-                p.prodi = request.form.get("prodi", "")
+            current_user.nama, current_user.email = nama, email
+            if p and current_user.role == "dosen":
+                p.bidang_keahlian = request.form.get("bidang_keahlian", "").strip() or None
+            elif p:
+                ang = request.form.get("angkatan", "").strip()
+                if ang.isdigit() and 2000 <= int(ang) <= 2100:
+                    p.angkatan = int(ang)
             db.session.commit()
             flash("Profil berhasil diperbarui.", "success")
             return redirect(url_for("account.akun"))
     return _form("Edit Profil", [
         dict(name="id", label=label + " (tidak dapat diubah)",
              value=getattr(p, attr, ""), readonly=True),
-        dict(name="nama", label="Nama Lengkap", value=current_user.nama_lengkap),
+        dict(name="nama", label="Nama Lengkap", value=current_user.nama),
         dict(name="email", label="Email", type="email", value=current_user.email),
-        dict(name="prodi", label="Program Studi", value=getattr(p, "prodi", "") or ""),
+        (dict(name="bidang_keahlian", label="Bidang Keahlian (opsional)",
+              value=getattr(p, "bidang_keahlian", "") or "", optional=True)
+         if current_user.role == "dosen" else
+         dict(name="angkatan", label="Angkatan", value=getattr(p, "angkatan", "") or "")),
     ], "Simpan", [("Batal", url_for("account.akun"))])
 
 
